@@ -1,11 +1,11 @@
-import { Body, Controller, Post, Req } from '@nestjs/common';
+import { Body, Controller, Post, Req, Res } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiOperation,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { SESSION_COOKIE } from '../auth/session.constants.js';
 import { ErrorResponseDto } from '../common/dto/error-response.dto.js';
 import { CreateSubscriptionOrderDto } from './dto/create-subscription-order.dto.js';
@@ -29,6 +29,12 @@ export class SubscriptionsController {
     type: SubscriptionOrderEnvelopeDto,
   })
   @ApiResponse({
+    status: 200,
+    description:
+      'Já existia um pedido pendente dentro do prazo: devolve o mesmo pedido.',
+    type: SubscriptionOrderEnvelopeDto,
+  })
+  @ApiResponse({
     status: 400,
     description: 'Dados inválidos, com details por campo.',
     type: ErrorResponseDto,
@@ -44,14 +50,26 @@ export class SubscriptionsController {
     type: ErrorResponseDto,
   })
   @ApiResponse({
+    status: 409,
+    description: 'A assinatura já está ativa.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
     status: 500,
     description: 'Erro interno.',
     type: ErrorResponseDto,
   })
-  createOrder(
+  async createOrder(
     @Req() req: Request & { user: { id: string } },
     @Body() dto: CreateSubscriptionOrderDto,
+    @Res({ passthrough: true }) res: Response,
   ) {
-    return this.subscriptionsService.createOrder(req.user.id, dto);
+    const { created, order } = await this.subscriptionsService.createOrder(
+      req.user.id,
+      dto,
+    );
+    // 201 para pedido novo, 200 para o pendente que já existia.
+    res.status(created ? 201 : 200);
+    return order;
   }
 }

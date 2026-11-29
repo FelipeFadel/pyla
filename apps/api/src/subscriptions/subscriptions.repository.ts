@@ -1,16 +1,68 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client.js';
+import { SubscriptionOrderStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { isPremium } from './premium.js';
+
+export interface NewOrderData {
+  userId: string;
+  planId: string;
+  priceCents: number;
+  expiresAt: Date;
+}
+
+// Resultado da tentativa de abrir um pedido (RN17).
+export type OpenOrderResult =
+  | { outcome: 'ALREADY_PREMIUM' }
+  | { outcome: 'EXISTING'; order: Prisma.SubscriptionOrderGetPayload<object> }
+  | { outcome: 'CREATED'; order: Prisma.SubscriptionOrderGetPayload<object> };
+
+// Tentativas extras quando a transação Serializable perde a corrida.
+const MAX_ATTEMPTS = 3;
+const SERIALIZATION_CONFLICT = 'P2034';
 
 @Injectable()
 export class SubscriptionsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  createOrder(data: {
-    userId: string;
-    planId: string;
-    priceCents: number;
-    expiresAt: Date;
-  }) {
-    return this.prisma.subscriptionOrder.create({ data });
+  // Verifica assinatura vigente e pedido pendente e cria o pedido, tudo numa
+  // transação Serializable: dois cliques simultâneos não geram dois pedidos.
+  // Em conflito de serialização, repete: a nova leitura já enxerga o pedido
+  // que o outro pedido criou.
+  async openOrder(data: NewOrderData, now: Date): Promise<OpenOrderResult> {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.prisma.$transaction(
+          async (tx) => {
+            const subscription = await tx.subscription.findUnique({
+              where: { userId: data.userId },
+            });
+            if (isPremium(subscription, now)) {
+              return { outcome: 'ALREADY_PREMIUM' } as const;
+            }
+            // Pendente vencido não bloqueia e não é alterado (expiração é da #37).
+            const pending = await tx.subscriptionOrder.findFirst({
+              where: {
+                userId: data.userId,
+                status: SubscriptionOrderStatus.PENDING,
+                expiresAt: { gt: now },
+              },
+              orderBy: { createdAt: 'desc' },
+            });
+            if (pending) {
+              return { outcome: 'EXISTING', order: pending } as const;
+            }
+            const order = await tx.subscriptionOrder.create({ data });
+            return { outcome: 'CREATED', order } as const;
+          },
+          { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        );
+      } catch (error) {
+        const conflict =
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === SERIALIZATION_CONFLICT;
+        if (!conflict || attempt >= MAX_ATTEMPTS) throw error;
+      }
+    }
   }
 }

@@ -51,7 +51,7 @@
   - Teste primeiro: e2e de `POST /subscription-orders`. Com um plano ativo, responde 201 com o pedido em `PENDING`, `priceCents` igual ao do plano e `expiresAt` igual ao relógio fixo + 24h. Mudar o preço do plano depois não altera o pedido. Plano inativo ou inexistente responde 404. Sem sessão, 401. Falha porque a rota não existe.
   - Arquivos previstos: `apps/api/src/subscriptions/` (module, controller, service, repository, `dto/`), `apps/api/src/app.module.ts`, `apps/api/test/subscription-orders-create.e2e-spec.ts`
 
-- [ ] **Tarefa 3 — Barrar o segundo pedido (RN17)**
+- [x] **Tarefa 3 — Barrar o segundo pedido (RN17)**
   - Cobre: CA7, CA8 (API)
   - Teste primeiro: e2e. Com assinatura vigente (`ACTIVE` e período no futuro), responde 409 com a mensagem "assinatura já está ativa" e não grava pedido. Com um pedido pendente dentro do prazo, responde 200 com o mesmo `id` e o banco continua com um pedido só. Com o pendente vencido (relógio adiantado em 25h), responde 201 com um pedido novo. Com assinatura de período vencido, cria normalmente. Falha porque hoje todo POST cria um pedido.
   - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.service.ts`, `subscriptions.repository.ts`, `apps/api/test/subscription-orders-rn17.e2e-spec.ts`

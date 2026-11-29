@@ -84,6 +84,9 @@ model SubscriptionOrder {
   expiresAt  DateTime
   createdAt  DateTime                @default(now())
   payments   Payment[]
+
+  // Consulta do pedido pendente por usuário (RN17).
+  @@index([userId, status])
 }
 
 model Payment {
