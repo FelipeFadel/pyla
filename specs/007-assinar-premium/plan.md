@@ -99,7 +99,7 @@
     Falha porque a página não existe.
   - Arquivos previstos: `apps/web/src/features/subscription/` (`api/`, `pages/SubscriptionPage.tsx`, `components/`), `apps/web/src/app/routes.tsx`, `apps/web/src/features/auth/pages/HomePage.tsx`, `apps/web/package.json` (`@mercadopago/sdk-react`)
 
-- [ ] **Tarefa 10 — Pagar pela tela e mostrar o resultado**
+- [x] **Tarefa 10 — Pagar pela tela e mostrar o resultado**
   - Cobre: CA3, CA4, CA5, CA9 e CA11 (front)
   - Teste primeiro: teste de página com o Brick mockado chamando `onSubmit`. O token e os dados do pagador vão para `POST /subscription-orders/:id/payments`, sem valor. A tela mostra:
     - com `PENDING`: "Processando pagamento";

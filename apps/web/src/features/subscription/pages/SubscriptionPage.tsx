@@ -1,9 +1,21 @@
 import { useState } from 'react'
-import { createOrder, isAlreadyActive, type SubscriptionOrder } from '../api/subscriptionApi'
+import { ApiError } from '../../../shared/http'
+import {
+  createOrder,
+  isAlreadyActive,
+  payOrder,
+  type CardFormData,
+  type SubscriptionOrder,
+} from '../api/subscriptionApi'
 import { useAvailablePlans } from '../api/useAvailablePlans'
 import { ActiveNotice } from '../components/ActiveNotice'
 import { CardForm } from '../components/CardForm'
+import { PaymentNotice } from '../components/PaymentNotice'
+import { PaymentProcessing } from '../components/PaymentProcessing'
 import { PlanCard } from '../components/PlanCard'
+
+// Resultado do pagamento que tira o formulário da tela.
+type Outcome = { kind: 'processing' } | { kind: 'refused' } | { kind: 'invalid'; message: string }
 
 const button =
   'rounded bg-primaria px-sm py-xs font-semibold text-superficie transition-colors hover:bg-primaria-forte disabled:cursor-not-allowed disabled:bg-desabilitado disabled:text-texto-suave'
@@ -14,12 +26,16 @@ export default function SubscriptionPage() {
   const [order, setOrder] = useState<SubscriptionOrder>()
   const [alreadyActive, setAlreadyActive] = useState(false)
   const [orderError, setOrderError] = useState<string>()
+  const [outcome, setOutcome] = useState<Outcome>()
+  const [submitError, setSubmitError] = useState<string>()
 
   async function handleSubscribe(planId: string) {
     setCreating(true)
     setOrderError(undefined)
     try {
       setOrder(await createOrder(planId))
+      setOutcome(undefined)
+      setSubmitError(undefined)
     } catch (failure) {
       if (isAlreadyActive(failure)) setAlreadyActive(true)
       else
@@ -29,8 +45,51 @@ export default function SubscriptionPage() {
     }
   }
 
-  async function handleCardSubmit() {
-    // O envio do pagamento entra na Tarefa 10 do plano da #7.
+  // Rejeita quando o envio falha: o Brick mostra o próprio erro e deixa enviar de novo.
+  async function handleCardSubmit(formData: CardFormData) {
+    if (!order) return
+    setSubmitError(undefined)
+    try {
+      const result = await payOrder(order.id, formData)
+      // Aprovado ou em análise: o pedido segue pendente (a ativação é da #8).
+      setOutcome({ kind: result.orderStatus === 'REFUSED' ? 'refused' : 'processing' })
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : 'Algo deu errado. Tente novamente.'
+      if (failure instanceof ApiError && (failure.status === 409 || failure.status === 404)) {
+        setOutcome({ kind: 'invalid', message })
+      } else {
+        setSubmitError(message)
+      }
+      throw failure
+    }
+  }
+
+  function startOver() {
+    setOrder(undefined)
+    setOutcome(undefined)
+    setSubmitError(undefined)
+  }
+
+  function renderOrder(current: SubscriptionOrder) {
+    if (outcome?.kind === 'processing') return <PaymentProcessing />
+    if (outcome?.kind === 'refused')
+      return (
+        <PaymentNotice
+          title="Pagamento recusado"
+          message="O pagamento não foi aprovado e você continua no plano gratuito. Você pode tentar de novo."
+          actionLabel="Tentar de novo"
+          onAction={() => handleSubscribe(current.planId)}
+          disabled={creating}
+        />
+      )
+    if (outcome?.kind === 'invalid')
+      return <PaymentNotice message={outcome.message} actionLabel="Começar de novo" onAction={startOver} />
+    return (
+      <>
+        {submitError && <PaymentNotice message={submitError} />}
+        <CardForm priceCents={current.priceCents} onSubmit={handleCardSubmit} />
+      </>
+    )
   }
 
   return (
@@ -74,7 +133,7 @@ export default function SubscriptionPage() {
           {plans.map((plan) => (
             <PlanCard key={plan.id} plan={plan}>
               {order?.planId === plan.id ? (
-                <CardForm priceCents={order.priceCents} onSubmit={handleCardSubmit} />
+                renderOrder(order)
               ) : (
                 <button
                   type="button"

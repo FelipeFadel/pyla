@@ -16,6 +16,26 @@ export interface SubscriptionOrder {
   createdAt: string
 }
 
+// Pagador como o Brick o entrega (campos opcionais no tipo do SDK).
+interface Payer {
+  email?: string
+  identification?: { type?: string; number?: string }
+}
+
+// O que o Brick entrega no onSubmit e que o Pyla aproveita. O valor não está aqui de propósito.
+export interface CardFormData {
+  token: string
+  payment_method_id: string
+  issuer_id?: string | number
+  payer: Payer
+}
+
+export interface PaymentResult {
+  orderId: string
+  orderStatus: string
+  paymentStatus: string
+}
+
 export function listAvailablePlans() {
   return request<AvailablePlan[]>('/plans/available')
 }
@@ -30,4 +50,18 @@ export function createOrder(planId: string) {
 
 export function isAlreadyActive(failure: unknown) {
   return failure instanceof ApiError && failure.status === 409
+}
+
+// Sem valor no corpo: o servidor cobra o preço gravado no pedido.
+export function payOrder(orderId: string, formData: CardFormData) {
+  const { token, payment_method_id, issuer_id, payer } = formData
+  return request<PaymentResult>(`/subscription-orders/${orderId}/payments`, {
+    method: 'POST',
+    body: {
+      token,
+      paymentMethodId: payment_method_id,
+      ...(issuer_id ? { issuerId: String(issuer_id) } : {}),
+      payer,
+    },
+  })
 }
