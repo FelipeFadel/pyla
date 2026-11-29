@@ -56,7 +56,7 @@
   - Teste primeiro: e2e. Com assinatura vigente (`ACTIVE` e período no futuro), responde 409 com a mensagem "assinatura já está ativa" e não grava pedido. Com um pedido pendente dentro do prazo, responde 200 com o mesmo `id` e o banco continua com um pedido só. Com o pendente vencido (relógio adiantado em 25h), responde 201 com um pedido novo. Com assinatura de período vencido, cria normalmente. Falha porque hoje todo POST cria um pedido.
   - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.service.ts`, `subscriptions.repository.ts`, `apps/api/test/subscription-orders-rn17.e2e-spec.ts`
 
-- [ ] **Tarefa 4 — Criar a porta do gateway e o adaptador do Mercado Pago**
+- [x] **Tarefa 4 — Criar a porta do gateway e o adaptador do Mercado Pago**
   - Cobre: CA11 (API e `.env.example`), base para CA3 e CA9 (passo técnico)
   - Teste primeiro: teste unitário do `MercadoPagoGateway`, com `fetch` falso. Confere:
     - `POST /v1/payments` vai com `Authorization: Bearer <token da config>`, `X-Idempotency-Key`, `transaction_amount` em reais calculado dos centavos recebidos, `installments: 1` e `external_reference`;
