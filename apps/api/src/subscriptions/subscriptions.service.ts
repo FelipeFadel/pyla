@@ -61,6 +61,7 @@ export class SubscriptionsService {
     };
   }
 
+  // TODO #38: um pagamento aprovado vale um período, sem renovação automática.
   async payOrder(userId: string, orderId: string, dto: PayOrderDto) {
     const order = await this.repository.findOrderByIdAndUser(orderId, userId);
     if (!order) {
@@ -74,6 +75,7 @@ export class SubscriptionsService {
     }
     const now = this.clock.now();
     // Vencido não é alterado aqui: a expiração por job é da #37.
+    // TODO #37: pedido vencido não vira EXPIRED; sem tela de "aguardando" nem cancelar.
     if (order.expiresAt.getTime() <= now.getTime()) {
       throw new ConflictException({ message: 'Este pedido está vencido.' });
     }
@@ -135,6 +137,7 @@ export class SubscriptionsService {
       // Aprovado ou em análise: o pedido segue PENDING. Quem concede premium é
       // a confirmação assíncrona do gateway (#8), não esta resposta.
       // A gravação também libera a trava de pagamento.
+      // TODO #8: pagamento aprovado fica pendente até o webhook confirmar.
       const orderStatus = await this.repository.recordPayment({
         orderId: order.id,
         gatewayPaymentId: result.gatewayPaymentId,

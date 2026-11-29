@@ -109,6 +109,8 @@ export class SubscriptionsRepository {
   // transação Serializable: dois cliques simultâneos não geram dois pedidos.
   // Em conflito de serialização, repete: a nova leitura já enxerga o pedido
   // que o outro pedido criou.
+  // TODO #37: pedido vencido não vira EXPIRED no banco, só deixa de bloquear
+  // pedido novo; sem tela de "aguardando" nem cancelar.
   async openOrder(data: NewOrderData, now: Date): Promise<OpenOrderResult> {
     for (let attempt = 1; ; attempt++) {
       try {

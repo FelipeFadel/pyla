@@ -109,5 +109,14 @@
     O teste confere também que o Brick é iniciado com `VITE_MP_PUBLIC_KEY` e que nenhum arquivo de `apps/web/src` menciona `MP_ACCESS_TOKEN`. Falha porque o envio não existe.
   - Arquivos previstos: `apps/web/src/features/subscription/` (componentes do pagamento e dos estados), `apps/web/.env.example`
 
+- [x] **Tarefa 11 — Registrar no código as premissas da spec (`// TODO #<issue>`)**
+  - Cobre: exigência da spec de um `// TODO #<issue>` por premissa de "Assume que" (tarefa de comentários, sem mudança de comportamento)
+  - Teste primeiro: não há comportamento novo, então não há teste vermelho. O gate é a suíte inteira continuar verde (API e web) e o diff conter apenas comentários. Um `grep` confere que os três TODOs existem nos arquivos previstos.
+  - Comentários:
+    - `// TODO #8` em `subscriptions.service.ts`, junto do `recordPayment`: pagamento aprovado fica pendente até o webhook.
+    - `// TODO #37` em `subscriptions.repository.ts` e no service: pedido vencido não vira `EXPIRED`, e não há tela de "aguardando" nem cancelar.
+    - `// TODO #38` no `payOrder`: um pagamento vale um período, sem renovação.
+  - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.service.ts`, `apps/api/src/subscriptions/subscriptions.repository.ts`
+
 ## Critérios sem tarefa
 
