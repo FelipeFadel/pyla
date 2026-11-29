@@ -77,7 +77,7 @@
   - Teste primeiro: teste de página com API falsa e timers falsos. Depois do pagamento com `PENDING`, a tela mostra "Estamos confirmando seu pagamento" e consulta o pedido a cada 3 s. Quando a consulta devolve `PAID`, mostra "Premium ativo" sem recarregar e para de consultar. Quando devolve `REFUSED`, mostra a recusa com "Tentar de novo". Um 401 na consulta leva ao login. Falha porque a tela hoje não consulta nada.
   - Arquivos previstos: `apps/web/src/features/subscription/` (`api/`, `components/PaymentProcessing.tsx`, `pages/SubscriptionPage.tsx`), os testes da página
 
-- [ ] **Tarefa 10 — Public Key e e-mail da conta no formulário de cartão**
+- [x] **Tarefa 10 — Public Key e e-mail da conta no formulário de cartão**
   - Cobre: CA14 (front), CA15 (front)
   - Teste primeiro: teste de página com o Brick mockado. A Public Key vem de `GET /payment-config`, e o Brick é iniciado com ela. O Brick recebe `initialization.payer.email` com o e-mail do usuário logado. O envio do pagamento não leva `payer.email`. Nenhum arquivo de `apps/web/src` menciona `VITE_MP_PUBLIC_KEY`, `MP_ACCESS_TOKEN` nem `MP_WEBHOOK_SECRET`. Falha porque a chave ainda vem da variável do front.
   - Arquivos previstos: `apps/web/src/features/subscription/` (`api/`, `components/CardForm.tsx`), `apps/web/.env.example`, os testes da página

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useOutletContext } from 'react-router'
 import { ApiError } from '../../../shared/http'
 import {
   createOrder,
@@ -25,6 +26,8 @@ const button =
   'rounded bg-primaria px-sm py-xs font-semibold text-superficie transition-colors hover:bg-primaria-forte disabled:cursor-not-allowed disabled:bg-desabilitado disabled:text-texto-suave'
 
 export default function SubscriptionPage() {
+  // A sessão vem do RequireSession pelo Outlet context; só o e-mail interessa aqui.
+  const { email } = useOutletContext<{ email: string }>()
   const { data: plans, error, loading, refetch } = useAvailablePlans()
   const [creating, setCreating] = useState(false)
   const [order, setOrder] = useState<SubscriptionOrder>()
@@ -102,7 +105,7 @@ export default function SubscriptionPage() {
     return (
       <>
         {submitError && <PaymentNotice message={submitError} />}
-        <CardForm priceCents={current.priceCents} onSubmit={handleCardSubmit} />
+        <CardForm priceCents={current.priceCents} email={email} onSubmit={handleCardSubmit} />
       </>
     )
   }

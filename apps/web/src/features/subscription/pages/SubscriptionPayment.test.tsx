@@ -1,11 +1,14 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { jsonResponse, stubFetch } from '../../auth/pages/testHelpers'
-import SubscriptionPage from './SubscriptionPage'
+import { jsonResponse } from '../../auth/pages/testHelpers'
+import { renderSubscriptionPage } from './renderSubscriptionPage'
+import { ACCOUNT_EMAIL, PUBLIC_KEY, stubSubscriptionFetch } from './stubSubscriptionFetch'
 
 const brick = vi.hoisted(() => ({
   initMercadoPago: vi.fn(),
+  // O initialization que o Brick recebeu na última renderização.
+  initialization: undefined as { amount: number; payer?: { email?: string } } | undefined,
   // Resultado da última chamada do onSubmit: 'resolvida' ou a mensagem da rejeição.
   resultado: undefined as string | undefined,
   // O que o Brick entrega no onSubmit (o valor da transação nunca é repassado pelo Pyla).
@@ -21,26 +24,32 @@ const brick = vi.hoisted(() => ({
 // O Brick oficial é trocado por um falso com um gatilho que chama o onSubmit.
 vi.mock('@mercadopago/sdk-react', () => ({
   initMercadoPago: brick.initMercadoPago,
-  CardPayment: (props: { onSubmit: (f: unknown, a: unknown) => Promise<void> }) => (
-    <button
-      type="button"
-      data-testid="card-brick"
-      onClick={() => {
-        brick.resultado = undefined
-        props.onSubmit(brick.formData, { bin: '450995' }).then(
-          () => (brick.resultado = 'resolvida'),
-          (e: Error) => (brick.resultado = e.message),
-        )
-      }}
-    >
-      Pagar com cartão
-    </button>
-  ),
+  CardPayment: (props: {
+    initialization: { amount: number; payer?: { email?: string } }
+    onSubmit: (f: unknown, a: unknown) => Promise<void>
+  }) => {
+    brick.initialization = props.initialization
+    return (
+      <button
+        type="button"
+        data-testid="card-brick"
+        onClick={() => {
+          brick.resultado = undefined
+          props.onSubmit(brick.formData, { bin: '450995' }).then(
+            () => (brick.resultado = 'resolvida'),
+            (e: Error) => (brick.resultado = e.message),
+          )
+        }}
+      >
+        Pagar com cartão
+      </button>
+    )
+  },
 }))
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  vi.unstubAllEnvs()
+  brick.initialization = undefined
   brick.resultado = undefined
   brick.formData.issuer_id = 24
 })
@@ -95,9 +104,9 @@ async function pagar() {
 }
 
 describe('SubscriptionPage: pagamento', () => {
-  it('envia o token e o pagador mapeados, sem nenhum valor', async () => {
-    const fetchMock = stubFetch(plans(), order(), payment('PENDING'))
-    render(<SubscriptionPage />)
+  it('envia o token e a identificação do pagador, sem e-mail e sem nenhum valor', async () => {
+    const fetchMock = stubSubscriptionFetch(plans(), order(), payment('PENDING'))
+    renderSubscriptionPage()
     await abrirFormulario()
     await pagar()
 
@@ -109,16 +118,17 @@ describe('SubscriptionPage: pagamento', () => {
       token: 'tok-123',
       paymentMethodId: 'visa',
       issuerId: '24',
-      payer: brick.formData.payer,
+      payer: { identification: { type: 'CPF', number: '12345678909' } },
     })
+    expect(init.body).not.toContain('email')
     expect(init.body).not.toMatch(/amount|valor|price/i)
     await waitFor(() => expect(brick.resultado).toBe('resolvida'))
   })
 
   it('omite issuerId quando o Brick não o entrega', async () => {
-    const fetchMock = stubFetch(plans(), order(), payment('PENDING'))
+    const fetchMock = stubSubscriptionFetch(plans(), order(), payment('PENDING'))
     brick.formData.issuer_id = undefined
-    render(<SubscriptionPage />)
+    renderSubscriptionPage()
     await abrirFormulario()
     await pagar()
 
@@ -127,8 +137,8 @@ describe('SubscriptionPage: pagamento', () => {
   })
 
   it('PENDING: esconde o formulário e mostra "Estamos confirmando seu pagamento" sem prometer premium', async () => {
-    stubFetch(plans(), order(), payment('PENDING'))
-    render(<SubscriptionPage />)
+    stubSubscriptionFetch(plans(), order(), payment('PENDING'))
+    renderSubscriptionPage()
     await abrirFormulario()
     await pagar()
 
@@ -140,8 +150,14 @@ describe('SubscriptionPage: pagamento', () => {
   })
 
   it('REFUSED: avisa a recusa e "Tentar de novo" cria um pedido novo com o formulário', async () => {
-    const fetchMock = stubFetch(plans(), order('o1'), payment('REFUSED'), order('o2'), payment('PENDING'))
-    render(<SubscriptionPage />)
+    const fetchMock = stubSubscriptionFetch(
+      plans(),
+      order('o1'),
+      payment('REFUSED'),
+      order('o2'),
+      payment('PENDING'),
+    )
+    renderSubscriptionPage()
     await abrirFormulario()
     await pagar()
 
@@ -163,8 +179,8 @@ describe('SubscriptionPage: pagamento', () => {
   })
 
   it('502: mostra a mensagem, mantém o formulário, rejeita o onSubmit e permite nova tentativa', async () => {
-    stubFetch(plans(), order(), gatewayDown(), payment('PENDING'))
-    render(<SubscriptionPage />)
+    stubSubscriptionFetch(plans(), order(), gatewayDown(), payment('PENDING'))
+    renderSubscriptionPage()
     await abrirFormulario()
     await pagar()
 
@@ -179,8 +195,8 @@ describe('SubscriptionPage: pagamento', () => {
   })
 
   it('falha de rede: mostra a mensagem e mantém o formulário', async () => {
-    stubFetch(plans(), order(), new TypeError('offline'))
-    render(<SubscriptionPage />)
+    stubSubscriptionFetch(plans(), order(), new TypeError('offline'))
+    renderSubscriptionPage()
     await abrirFormulario()
     await pagar()
 
@@ -190,12 +206,12 @@ describe('SubscriptionPage: pagamento', () => {
   })
 
   it('409: mostra a mensagem e "Começar de novo" volta à lista de planos', async () => {
-    stubFetch(
+    stubSubscriptionFetch(
       plans(),
       order(),
       jsonResponse(409, { message: 'Este pedido já tem um pagamento em andamento.' }),
     )
-    render(<SubscriptionPage />)
+    renderSubscriptionPage()
     await abrirFormulario()
     await pagar()
 
@@ -209,8 +225,8 @@ describe('SubscriptionPage: pagamento', () => {
   })
 
   it('404: oferece "Começar de novo"', async () => {
-    stubFetch(plans(), order(), jsonResponse(404, { message: 'Pedido não encontrado.' }))
-    render(<SubscriptionPage />)
+    stubSubscriptionFetch(plans(), order(), jsonResponse(404, { message: 'Pedido não encontrado.' }))
+    renderSubscriptionPage()
     await abrirFormulario()
     await pagar()
 
@@ -236,8 +252,8 @@ describe('SubscriptionPage: confirmação sozinha do pagamento', () => {
   }
 
   // Abre o formulário com relógio real e paga com o relógio falso, para o ciclo de 3 s ser nosso.
-  async function pagarComRelogioFalso(fetchMock: ReturnType<typeof stubFetch>) {
-    render(<SubscriptionPage />)
+  async function pagarComRelogioFalso(fetchMock: ReturnType<typeof stubSubscriptionFetch>) {
+    renderSubscriptionPage()
     await abrirFormulario()
     vi.useFakeTimers()
     fireEvent.click(screen.getByTestId('card-brick'))
@@ -261,7 +277,13 @@ describe('SubscriptionPage: confirmação sozinha do pagamento', () => {
   })
 
   it('PENDING: mostra "Estamos confirmando seu pagamento" e consulta o pedido a cada 3 s', async () => {
-    const fetchMock = stubFetch(plans(), order(), payment('PENDING'), pedido('PENDING'), pedido('PENDING'))
+    const fetchMock = stubSubscriptionFetch(
+      plans(),
+      order(),
+      payment('PENDING'),
+      pedido('PENDING'),
+      pedido('PENDING'),
+    )
     await pagarComRelogioFalso(fetchMock)
 
     expect(screen.getByRole('status')).toHaveTextContent('Estamos confirmando seu pagamento')
@@ -280,7 +302,7 @@ describe('SubscriptionPage: confirmação sozinha do pagamento', () => {
   })
 
   it('PAID: mostra "Premium ativo" sem recarregar e para de consultar', async () => {
-    const fetchMock = stubFetch(plans(), order(), payment('PENDING'), pedido('PAID'))
+    const fetchMock = stubSubscriptionFetch(plans(), order(), payment('PENDING'), pedido('PAID'))
     await pagarComRelogioFalso(fetchMock)
 
     await avancar(3000)
@@ -294,7 +316,7 @@ describe('SubscriptionPage: confirmação sozinha do pagamento', () => {
   })
 
   it('REFUSED: mostra a recusa com "Tentar de novo" e para de consultar', async () => {
-    const fetchMock = stubFetch(plans(), order(), payment('PENDING'), pedido('REFUSED'))
+    const fetchMock = stubSubscriptionFetch(plans(), order(), payment('PENDING'), pedido('REFUSED'))
     await pagarComRelogioFalso(fetchMock)
 
     await avancar(3000)
@@ -306,7 +328,7 @@ describe('SubscriptionPage: confirmação sozinha do pagamento', () => {
   })
 
   it('erro de rede e 5xx na consulta não derrubam a tela: a próxima consulta resolve', async () => {
-    const fetchMock = stubFetch(
+    const fetchMock = stubSubscriptionFetch(
       plans(),
       order(),
       payment('PENDING'),
@@ -327,7 +349,7 @@ describe('SubscriptionPage: confirmação sozinha do pagamento', () => {
   })
 
   it('401 na consulta leva ao login e para de consultar', async () => {
-    const fetchMock = stubFetch(
+    const fetchMock = stubSubscriptionFetch(
       plans(),
       order(),
       payment('PENDING'),
@@ -344,18 +366,48 @@ describe('SubscriptionPage: confirmação sozinha do pagamento', () => {
 })
 
 describe('Configuração do Mercado Pago', () => {
-  it('inicia o Brick com a Public Key do ambiente', async () => {
-    vi.stubEnv('VITE_MP_PUBLIC_KEY', 'TEST-public-key')
-    vi.resetModules()
+  it('inicia o Brick com a Public Key de GET /payment-config e o e-mail da conta', async () => {
+    const fetchMock = stubSubscriptionFetch(plans(), order())
+    fetchMock.config.mockImplementation(() => jsonResponse(200, { data: { publicKey: 'TEST-chave-da-api' } }))
     brick.initMercadoPago.mockClear()
+    renderSubscriptionPage()
+    await abrirFormulario()
 
-    await import('../components/CardForm')
-
-    expect(brick.initMercadoPago).toHaveBeenCalledWith('TEST-public-key', { locale: 'pt-BR' })
+    const urls = fetchMock.router.mock.calls.map(([url]) => url as string)
+    expect(urls.some((url) => url.endsWith('/payment-config'))).toBe(true)
+    expect(brick.initMercadoPago).toHaveBeenCalledWith('TEST-chave-da-api', { locale: 'pt-BR' })
+    expect(brick.initialization?.payer?.email).toBe(ACCOUNT_EMAIL)
+    expect(PUBLIC_KEY).not.toBe('TEST-chave-da-api')
   })
 
-  it('nenhum arquivo do front menciona o Access Token', () => {
-    const segredo = 'MP_ACCESS' + '_TOKEN'
+  it('falha ao carregar a configuração: mostra erro acessível e não monta o Brick', async () => {
+    const fetchMock = stubSubscriptionFetch(plans(), order())
+    fetchMock.config.mockImplementation(() => jsonResponse(500, { message: 'Erro interno.' }))
+    renderSubscriptionPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Assinar Premium' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno.')
+    expect(screen.queryByTestId('card-brick')).not.toBeInTheDocument()
+  })
+
+  it('falha na configuração: "Tentar de novo" busca de novo e monta o Brick com a chave', async () => {
+    const fetchMock = stubSubscriptionFetch(plans(), order())
+    fetchMock.config.mockImplementationOnce(() => jsonResponse(500, { message: 'Erro interno.' }))
+    brick.initMercadoPago.mockClear()
+    renderSubscriptionPage()
+    await userEvent.click(await screen.findByRole('button', { name: 'Assinar Premium' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno.')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+
+    expect(await screen.findByTestId('card-brick')).toBeInTheDocument()
+    expect(fetchMock.config).toHaveBeenCalledTimes(2)
+    expect(brick.initMercadoPago).toHaveBeenCalledWith(PUBLIC_KEY, { locale: 'pt-BR' })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('nenhum arquivo do front menciona o Access Token, o segredo do webhook nem a chave do front', () => {
+    const segredos = ['MP_ACCESS' + '_TOKEN', 'MP_WEBHOOK' + '_SECRET', 'VITE_MP_PUBLIC' + '_KEY']
     const arquivos = import.meta.glob('/src/**/*.{ts,tsx}', {
       query: '?raw',
       eager: true,
@@ -366,6 +418,9 @@ describe('Configuração do Mercado Pago', () => {
       ([caminho]) => !caminho.endsWith('SubscriptionPayment.test.tsx'),
     )
     expect(candidatos.length).toBeGreaterThan(10)
-    expect(candidatos.filter(([, texto]) => texto.includes(segredo)).map(([c]) => c)).toEqual([])
+    const achados = candidatos
+      .filter(([, texto]) => segredos.some((segredo) => texto.includes(segredo)))
+      .map(([c]) => c)
+    expect(achados).toEqual([])
   })
 })
