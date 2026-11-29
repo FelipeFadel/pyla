@@ -82,7 +82,7 @@
   - Teste primeiro: e2e, com um contador de chamadas no gateway falso. Pagar de novo um pedido que já tem pagamento `approved` ou `in_process` responde 409. Pagar o pedido de outro usuário responde 404. Pagar um pedido `REFUSED` responde 409. Pagar um pedido pendente vencido responde 409. Em todos os casos, o gateway falso recebeu zero chamadas. Falha porque a Tarefa 5 chama o gateway sempre.
   - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.service.ts`, `subscriptions.repository.ts`, `apps/api/test/subscription-orders-pay-guards.e2e-spec.ts`
 
-- [ ] **Tarefa 8 — Falha do gateway devolve 502 e preserva o pedido**
+- [x] **Tarefa 8 — Falha do gateway devolve 502 e preserva o pedido**
   - Cobre: CA9 (API)
   - Teste primeiro: e2e com o gateway falso lançando `GatewayUnavailableError`. Responde 502 com mensagem em português, no formato de erro da §2.1. O pedido continua `PENDING`, sem `Payment`. Uma segunda tentativa, com o gateway respondendo `approved`, funciona e reutiliza a mesma `X-Idempotency-Key` (n não avançou). Falha porque o erro ainda vira 500.
   - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.service.ts`, `apps/api/test/subscription-orders-gateway-down.e2e-spec.ts`

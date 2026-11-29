@@ -107,6 +107,12 @@ export class SubscriptionsController {
     description: 'Erro interno.',
     type: ErrorResponseDto,
   })
+  @ApiResponse({
+    status: 502,
+    description:
+      'Gateway de pagamento fora do ar, lento ou com resposta inesperada. O pedido segue PENDING e pode ser pago de novo.',
+    type: ErrorResponseDto,
+  })
   payOrder(
     @Req() req: Request & { user: { id: string } },
     @Param() params: OrderIdParamDto,

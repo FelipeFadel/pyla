@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   ConflictException,
   Injectable,
   Logger,
@@ -9,7 +10,7 @@ import { SubscriptionOrderStatus } from '../generated/prisma/enums.js';
 import { PlansService } from '../plans/plans.service.js';
 import type { CreateSubscriptionOrderDto } from './dto/create-subscription-order.dto.js';
 import type { PayOrderDto } from './dto/pay-order.dto.js';
-import { PaymentGateway } from './gateway/payment-gateway.js';
+import { GatewayUnavailableError, PaymentGateway } from './gateway/payment-gateway.js';
 import { SubscriptionsRepository } from './subscriptions.repository.js';
 
 const ORDER_TTL_MS = 24 * 60 * 60 * 1000;
@@ -103,17 +104,33 @@ export class SubscriptionsService {
       }
       const attempt =
         (await this.repository.countPaymentsByOrder(order.id)) + 1;
-      const result = await this.gateway.createCardPayment({
-        // O valor é sempre o do pedido, nunca o do cliente.
-        amountCents: order.priceCents,
-        token: dto.token,
-        paymentMethodId: dto.paymentMethodId,
-        issuerId: dto.issuerId,
-        payer: dto.payer,
-        orderId: order.id,
-        description: PAYMENT_DESCRIPTION,
-        idempotencyKey: `${order.id}:${attempt}`,
-      });
+      let result;
+      try {
+        result = await this.gateway.createCardPayment({
+          // O valor é sempre o do pedido, nunca o do cliente.
+          amountCents: order.priceCents,
+          token: dto.token,
+          paymentMethodId: dto.paymentMethodId,
+          issuerId: dto.issuerId,
+          payer: dto.payer,
+          orderId: order.id,
+          description: PAYMENT_DESCRIPTION,
+          idempotencyKey: `${order.id}:${attempt}`,
+        });
+      } catch (error) {
+        // Só a indisponibilidade do gateway vira 502; o pedido segue PENDING e
+        // sem Payment, então a nova tentativa reaproveita a mesma chave.
+        if (error instanceof GatewayUnavailableError) {
+          this.logger.warn(
+            `Gateway indisponível no pedido ${order.id}: ${error.message}`,
+          );
+          throw new BadGatewayException({
+            message:
+              'Não foi possível falar com o gateway de pagamento. Tente novamente em instantes.',
+          });
+        }
+        throw error;
+      }
       // Recusado: o pedido vira REFUSED junto com a gravação do pagamento.
       // Aprovado ou em análise: o pedido segue PENDING. Quem concede premium é
       // a confirmação assíncrona do gateway (#8), não esta resposta.
