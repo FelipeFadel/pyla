@@ -137,7 +137,6 @@ export class SubscriptionsService {
       // Aprovado ou em análise: o pedido segue PENDING. Quem concede premium é
       // a confirmação assíncrona do gateway (#8), não esta resposta.
       // A gravação também libera a trava de pagamento.
-      // TODO #8: pagamento aprovado fica pendente até o webhook confirmar.
       const orderStatus = await this.repository.recordPayment({
         orderId: order.id,
         gatewayPaymentId: result.gatewayPaymentId,

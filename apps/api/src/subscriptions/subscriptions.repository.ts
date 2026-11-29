@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
-import { SubscriptionOrderStatus } from '../generated/prisma/enums.js';
+import {
+  SubscriptionOrderStatus,
+  SubscriptionStatus,
+} from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { canAdvancePayment, canTransitionOrder } from './payment-state.js';
 import { isPremium } from './premium.js';
 
 export interface NewOrderData {
@@ -55,6 +59,73 @@ export class SubscriptionsRepository {
     await this.prisma.webhookEvent.create({ data });
   }
 
+  // Pagamento aprovado no gateway, numa transação: grava o Payment (cria se não
+  // existir, ligando pelo external_reference), passa o pedido de PENDING para
+  // PAID e, só se essa passagem aconteceu agora, ativa a assinatura do usuário.
+  // O updateMany condicional é o que garante o efeito uma única vez (RN18).
+  // Devolve ACTIVATED se houve efeito e IGNORED se o pedido não existe ou não
+  // estava mais pendente.
+  applyApprovedPayment(data: {
+    orderId: string;
+    gatewayPaymentId: string;
+    status: string;
+    statusDetail?: string;
+    amountCents: number;
+    periodEnd: Date;
+  }): Promise<'ACTIVATED' | 'IGNORED'> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.subscriptionOrder.findUnique({
+        where: { id: data.orderId },
+      });
+      if (!order) return 'IGNORED';
+
+      const payment = await tx.payment.findUnique({
+        where: { gatewayPaymentId: data.gatewayPaymentId },
+      });
+      if (!payment) {
+        await tx.payment.create({
+          data: {
+            orderId: order.id,
+            gatewayPaymentId: data.gatewayPaymentId,
+            status: data.status,
+            statusDetail: data.statusDetail,
+            amountCents: data.amountCents,
+          },
+        });
+      } else if (canAdvancePayment(payment.status, data.status)) {
+        await tx.payment.update({
+          where: { id: payment.id },
+          data: { status: data.status, statusDetail: data.statusDetail },
+        });
+      }
+
+      if (!canTransitionOrder(order.status, SubscriptionOrderStatus.PAID)) {
+        return 'IGNORED';
+      }
+      const { count } = await tx.subscriptionOrder.updateMany({
+        where: { id: order.id, status: SubscriptionOrderStatus.PENDING },
+        data: { status: SubscriptionOrderStatus.PAID },
+      });
+      if (count !== 1) return 'IGNORED';
+
+      // Plano e preço vêm do pedido, nunca do gateway. A linha da pessoa é
+      // reaproveitada (vencida, cancelada ou expirada): uma só por usuário.
+      const subscription = {
+        planId: order.planId,
+        priceCents: order.priceCents,
+        status: SubscriptionStatus.ACTIVE,
+        currentPeriodEnd: data.periodEnd,
+        cancelAtPeriodEnd: false,
+      };
+      await tx.subscription.upsert({
+        where: { userId: order.userId },
+        create: { userId: order.userId, ...subscription },
+        update: subscription,
+      });
+      return 'ACTIVATED';
+    });
+  }
+
   countPaymentsByOrder(orderId: string) {
     return this.prisma.payment.count({ where: { orderId } });
   }
@@ -95,9 +166,7 @@ export class SubscriptionsRepository {
   // Grava o pagamento e, se o gateway recusou, passa o pedido de PENDING para
   // REFUSED, na mesma transação. A atualização é condicional ao status atual:
   // pedido em estado final não volta. Devolve o status do pedido após a gravação.
-  async recordPayment(
-    data: NewPaymentData,
-  ): Promise<SubscriptionOrderStatus> {
+  async recordPayment(data: NewPaymentData): Promise<SubscriptionOrderStatus> {
     return this.prisma.$transaction(async (tx) => {
       await tx.payment.create({ data });
       // Libera a trava de pagamento junto com a gravação.
