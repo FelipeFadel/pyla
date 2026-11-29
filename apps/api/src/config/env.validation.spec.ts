@@ -7,6 +7,7 @@ describe('validateEnv', () => {
     WEB_ORIGIN: 'http://localhost:5173',
     MP_ACCESS_TOKEN: 'TEST-token',
     MP_WEBHOOK_SECRET: 'segredo-do-webhook',
+    MP_PUBLIC_KEY: 'TEST-chave-publica',
   };
 
   it('aceita quando todas as variáveis obrigatórias existem', () => {
@@ -23,10 +24,21 @@ describe('validateEnv', () => {
     expect(() => validateEnv(semSegredo)).toThrow(/MP_WEBHOOK_SECRET/);
   });
 
+  it('não sobe sem MP_PUBLIC_KEY', () => {
+    const { MP_PUBLIC_KEY: _omitido, ...semChave } = completo;
+    expect(() => validateEnv(semChave)).toThrow(/MP_PUBLIC_KEY/);
+  });
+
+  it('trata MP_PUBLIC_KEY vazio como ausente', () => {
+    expect(() => validateEnv({ ...completo, MP_PUBLIC_KEY: '  ' })).toThrow(
+      /MP_PUBLIC_KEY/,
+    );
+  });
+
   it('trata MP_WEBHOOK_SECRET vazio como ausente', () => {
-    expect(() =>
-      validateEnv({ ...completo, MP_WEBHOOK_SECRET: '  ' }),
-    ).toThrow(/MP_WEBHOOK_SECRET/);
+    expect(() => validateEnv({ ...completo, MP_WEBHOOK_SECRET: '  ' })).toThrow(
+      /MP_WEBHOOK_SECRET/,
+    );
   });
 
   it('trata MP_ACCESS_TOKEN vazio como ausente', () => {

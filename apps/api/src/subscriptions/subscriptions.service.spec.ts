@@ -1,8 +1,10 @@
 import { ConflictException } from '@nestjs/common';
 import { SubscriptionOrderStatus } from '../generated/prisma/enums.js';
+import type { ConfigService } from '@nestjs/config';
 import type { Clock } from '../common/clock.js';
 import type { PlansService } from '../plans/plans.service.js';
 import type { PayOrderDto } from './dto/pay-order.dto.js';
+import type { UsersService } from '../users/users.service.js';
 import type { PaymentGateway } from './gateway/payment-gateway.js';
 import type { SubscriptionsRepository } from './subscriptions.repository.js';
 import { SubscriptionsService } from './subscriptions.service.js';
@@ -18,7 +20,7 @@ describe('SubscriptionsService.payOrder', () => {
   const dto = {
     token: 'tok',
     paymentMethodId: 'visa',
-    payer: { email: 'a@b.com', identification: { type: 'CPF', number: '1' } },
+    payer: { identification: { type: 'CPF', number: '1' } },
   } as unknown as PayOrderDto;
 
   function criar() {
@@ -40,6 +42,10 @@ describe('SubscriptionsService.payOrder', () => {
       {} as PlansService,
       { now: () => agora } as unknown as Clock,
       gateway as unknown as PaymentGateway,
+      {
+        findById: vi.fn().mockResolvedValue({ id: 'u1', email: 'a@b.com' }),
+      } as unknown as UsersService,
+      {} as ConfigService,
     );
     return { service, repository, gateway };
   }

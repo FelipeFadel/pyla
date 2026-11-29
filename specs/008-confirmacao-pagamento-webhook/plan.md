@@ -67,7 +67,7 @@
   - Teste primeiro: e2e com o gateway falso. `PaymentNotFoundError` e um `external_reference` que não é de nenhum pedido respondem 200, gravam `UNKNOWN_ORDER` e não mudam nada. Aprovado com valor diferente de `order.priceCents` deixa o pedido `PENDING`, sem assinatura, e grava `DIVERGENT`. `GatewayUnavailableError` na consulta responde 502 no formato da §2.1, grava `GATEWAY_ERROR` e não muda nada. Depois, o mesmo aviso com o gateway de volta ativa normalmente. Falha porque hoje esses casos viram 500 ou ativam.
   - Arquivos previstos: `apps/api/src/subscriptions/webhooks.service.ts`, `apps/api/test/webhooks-unhappy.e2e-spec.ts`
 
-- [ ] **Tarefa 8 — API de apoio à tela: consultar o pedido, Public Key e e-mail da conta**
+- [x] **Tarefa 8 — API de apoio à tela: consultar o pedido, Public Key e e-mail da conta**
   - Cobre: CA12, CA14 (API), CA15 (API)
   - Teste primeiro: e2e. `GET /subscription-orders/:id` devolve o pedido do dono, 404 para o de outro usuário e 401 sem sessão. `GET /payment-config` devolve só `{ publicKey }` (a do `MP_PUBLIC_KEY`), exige sessão e não traz o Access Token nem o segredo do webhook. `POST /subscription-orders/:id/payments` com `payer.email` no corpo responde 400, e o gateway falso recebe o e-mail da conta logada. Falham porque a consulta e a rota não existem e o DTO ainda aceita o e-mail. `MP_PUBLIC_KEY` entra em `REQUIRED_VARIABLES`, no CI e nos `.env.example`.
   - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.controller.ts`, `subscriptions.service.ts`, `subscriptions.repository.ts`, `dto/pay-order.dto.ts`, `apps/api/src/config/env.validation.ts` e o teste, `apps/api/.env.example`, o workflow de CI, `apps/api/test/subscription-orders-read.e2e-spec.ts`, os e2e da #7 que enviam `payer.email`

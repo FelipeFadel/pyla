@@ -104,7 +104,6 @@ describe('POST /subscription-orders/:id/payments, recusas (e2e)', () => {
     paymentMethodId: 'visa',
     issuerId: '25',
     payer: {
-      email: 'comprador@x.com',
       identification: { type: 'CPF', number: '12345678909' },
     },
   };
@@ -208,7 +207,9 @@ describe('POST /subscription-orders/:id/payments, recusas (e2e)', () => {
       pagar(cookie, orderId),
     ]);
 
-    expect(respostas.map((r) => r.status).sort((a, b) => a - b)).toEqual([201, 409]);
+    expect(respostas.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+      201, 409,
+    ]);
     expect(createCardPayment).toHaveBeenCalledTimes(1);
     expect(await prisma.payment.count()).toBe(1);
   });

@@ -31,6 +31,7 @@ jobs:
       WEB_ORIGIN: http://localhost:5173
       MP_ACCESS_TOKEN: TEST-token-so-para-o-ci
       MP_WEBHOOK_SECRET: segredo-do-webhook-so-para-o-ci
+      MP_PUBLIC_KEY: TEST-chave-publica-so-para-o-ci
 
     steps:
       - uses: actions/checkout@v7

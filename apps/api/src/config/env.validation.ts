@@ -4,6 +4,7 @@ const REQUIRED_VARIABLES = [
   'WEB_ORIGIN',
   'MP_ACCESS_TOKEN',
   'MP_WEBHOOK_SECRET',
+  'MP_PUBLIC_KEY',
 ] as const;
 
 // Usado em ConfigModule.forRoot({ validate }). Vazio vale como ausente.

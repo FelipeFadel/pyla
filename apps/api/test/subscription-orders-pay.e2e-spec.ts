@@ -77,7 +77,6 @@ describe('POST /subscription-orders/:id/payments (e2e)', () => {
     paymentMethodId: 'visa',
     issuerId: '25',
     payer: {
-      email: 'comprador@x.com',
       identification: { type: 'CPF', number: '12345678909' },
     },
   };
@@ -130,7 +129,7 @@ describe('POST /subscription-orders/:id/payments (e2e)', () => {
         token: corpo.token,
         paymentMethodId: corpo.paymentMethodId,
         issuerId: corpo.issuerId,
-        payer: corpo.payer,
+        payer: { email: 'a@x.com', identification: corpo.payer.identification },
         orderId,
         description: 'Assinatura Pyla Premium',
         idempotencyKey: `${orderId}:1`,
@@ -192,7 +191,9 @@ describe('POST /subscription-orders/:id/payments (e2e)', () => {
 
   it('sem sessão: 401', async () => {
     const res = await server()
-      .post('/subscription-orders/3f2b8c1e-9a4d-4e6f-8b1a-2c3d4e5f6a7b/payments')
+      .post(
+        '/subscription-orders/3f2b8c1e-9a4d-4e6f-8b1a-2c3d4e5f6a7b/payments',
+      )
       .send(corpo);
 
     expect(res.status).toBe(401);
