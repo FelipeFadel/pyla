@@ -19,6 +19,14 @@ export interface NewPaymentData {
   amountCents: number;
 }
 
+export interface NewWebhookEventData {
+  type: string;
+  gatewayPaymentId?: string;
+  signatureValid: boolean;
+  payload: Prisma.InputJsonValue;
+  outcome: string;
+}
+
 // Resultado da tentativa de abrir um pedido (RN17).
 export type OpenOrderResult =
   | { outcome: 'ALREADY_PREMIUM' }
@@ -40,6 +48,11 @@ export class SubscriptionsRepository {
   // Pedido do usuário dono (RN21): de outro usuário, devolve null.
   findOrderByIdAndUser(id: string, userId: string) {
     return this.prisma.subscriptionOrder.findFirst({ where: { id, userId } });
+  }
+
+  // Todo evento recebido fica gravado, inclusive o de assinatura inválida.
+  async recordWebhookEvent(data: NewWebhookEventData): Promise<void> {
+    await this.prisma.webhookEvent.create({ data });
   }
 
   countPaymentsByOrder(orderId: string) {

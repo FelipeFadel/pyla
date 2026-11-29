@@ -7,14 +7,17 @@ import { PaymentGateway } from './gateway/payment-gateway.js';
 import { SubscriptionsController } from './subscriptions.controller.js';
 import { SubscriptionsRepository } from './subscriptions.repository.js';
 import { SubscriptionsService } from './subscriptions.service.js';
+import { WebhooksController } from './webhooks.controller.js';
+import { WebhooksService } from './webhooks.service.js';
 
 @Module({
   imports: [PrismaModule, PlansModule],
-  controllers: [SubscriptionsController],
+  controllers: [SubscriptionsController, WebhooksController],
   providers: [
     Clock,
     SubscriptionsRepository,
     SubscriptionsService,
+    WebhooksService,
     { provide: PaymentGateway, useClass: MercadoPagoGateway },
   ],
 })
