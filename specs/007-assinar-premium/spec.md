@@ -1,6 +1,6 @@
 ---
 issue: 7
-status: rascunho 
+status: aprovada 
 ---
 
 # US06 — Assinar o premium (parte 1: pedido e pagamento com cartão)
