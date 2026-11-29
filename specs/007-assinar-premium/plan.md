@@ -46,7 +46,7 @@
   - Teste primeiro: teste unitário de `isPremium`. É verdadeiro com `ACTIVE` e período no futuro, e com `CANCELED` e período no futuro. É falso com período vencido, com período nulo e com `EXPIRED`. Falha porque a função e os campos não existem.
   - Arquivos previstos: `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/<data>_add_subscription_order_and_payment/`, `apps/api/src/subscriptions/premium.ts`, `apps/api/src/subscriptions/premium.spec.ts`
 
-- [ ] **Tarefa 2 — Criar o pedido de assinatura pendente**
+- [x] **Tarefa 2 — Criar o pedido de assinatura pendente**
   - Cobre: CA2 (API)
   - Teste primeiro: e2e de `POST /subscription-orders`. Com um plano ativo, responde 201 com o pedido em `PENDING`, `priceCents` igual ao do plano e `expiresAt` igual ao relógio fixo + 24h. Mudar o preço do plano depois não altera o pedido. Plano inativo ou inexistente responde 404. Sem sessão, 401. Falha porque a rota não existe.
   - Arquivos previstos: `apps/api/src/subscriptions/` (module, controller, service, repository, `dto/`), `apps/api/src/app.module.ts`, `apps/api/test/subscription-orders-create.e2e-spec.ts`
