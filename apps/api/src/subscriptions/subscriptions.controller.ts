@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Param, Post, Req, Res } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiOperation,
@@ -9,6 +9,9 @@ import type { Request, Response } from 'express';
 import { SESSION_COOKIE } from '../auth/session.constants.js';
 import { ErrorResponseDto } from '../common/dto/error-response.dto.js';
 import { CreateSubscriptionOrderDto } from './dto/create-subscription-order.dto.js';
+import { OrderIdParamDto } from './dto/order-id-param.dto.js';
+import { PayOrderEnvelopeDto } from './dto/pay-order-response.dto.js';
+import { PayOrderDto } from './dto/pay-order.dto.js';
 import { SubscriptionOrderEnvelopeDto } from './dto/subscription-order-response.dto.js';
 import { SubscriptionsService } from './subscriptions.service.js';
 
@@ -71,5 +74,44 @@ export class SubscriptionsController {
     // 201 para pedido novo, 200 para o pendente que já existia.
     res.status(created ? 201 : 200);
     return order;
+  }
+
+  @Post(':id/payments')
+  @ApiCookieAuth(SESSION_COOKIE)
+  @ApiOperation({
+    summary: 'Paga o pedido com o token de cartão gerado no navegador',
+  })
+  @ApiResponse({
+    status: 201,
+    description:
+      'Pagamento registrado. Aprovado ou em análise, o pedido segue PENDING: o premium só vem da confirmação assíncrona.',
+    type: PayOrderEnvelopeDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Dados inválidos, com details por campo.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Sem sessão válida.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Pedido inexistente ou de outro usuário.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Erro interno.',
+    type: ErrorResponseDto,
+  })
+  payOrder(
+    @Req() req: Request & { user: { id: string } },
+    @Param() params: OrderIdParamDto,
+    @Body() dto: PayOrderDto,
+  ) {
+    return this.subscriptionsService.payOrder(req.user.id, params.id, dto);
   }
 }

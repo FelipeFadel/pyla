@@ -67,7 +67,7 @@
     Mais um teste de `validateEnv`: sem `MP_ACCESS_TOKEN`, a API não sobe. Falham porque nada disso existe.
   - Arquivos previstos: `apps/api/src/subscriptions/gateway/payment-gateway.ts`, `mercado-pago.gateway.ts`, `mercado-pago.gateway.spec.ts`, `apps/api/src/config/env.validation.ts`, o teste de config, `apps/api/.env.example`, o workflow de CI (valor fictício)
 
-- [ ] **Tarefa 5 — Pagar o pedido: aprovado ou em análise fica pendente**
+- [x] **Tarefa 5 — Pagar o pedido: aprovado ou em análise fica pendente**
   - Cobre: CA3, CA5 (API)
   - Teste primeiro: e2e de `POST /subscription-orders/:id/payments` com o gateway falso respondendo `approved` e depois `in_process`. Responde 201 com `orderStatus: PENDING`. Um `Payment` fica gravado com o `gatewayPaymentId` e `amountCents` igual ao `priceCents` do pedido. O gateway falso recebeu o valor do pedido. Um corpo com `amount` é recusado com 400. A `Subscription` não é criada nem alterada. Falha porque a rota não existe.
   - Arquivos previstos: `apps/api/src/subscriptions/` (controller, service, repository, `dto/pay-order.dto.ts`), `apps/api/test/subscription-orders-pay.e2e-spec.ts`

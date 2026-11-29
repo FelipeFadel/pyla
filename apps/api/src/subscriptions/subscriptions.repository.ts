@@ -11,6 +11,14 @@ export interface NewOrderData {
   expiresAt: Date;
 }
 
+export interface NewPaymentData {
+  orderId: string;
+  gatewayPaymentId: string;
+  status: string;
+  statusDetail?: string;
+  amountCents: number;
+}
+
 // Resultado da tentativa de abrir um pedido (RN17).
 export type OpenOrderResult =
   | { outcome: 'ALREADY_PREMIUM' }
@@ -24,6 +32,19 @@ const SERIALIZATION_CONFLICT = 'P2034';
 @Injectable()
 export class SubscriptionsRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  // Pedido do usuário dono (RN21): de outro usuário, devolve null.
+  findOrderByIdAndUser(id: string, userId: string) {
+    return this.prisma.subscriptionOrder.findFirst({ where: { id, userId } });
+  }
+
+  countPaymentsByOrder(orderId: string) {
+    return this.prisma.payment.count({ where: { orderId } });
+  }
+
+  createPayment(data: NewPaymentData) {
+    return this.prisma.payment.create({ data });
+  }
 
   // Verifica assinatura vigente e pedido pendente e cria o pedido, tudo numa
   // transação Serializable: dois cliques simultâneos não geram dois pedidos.
