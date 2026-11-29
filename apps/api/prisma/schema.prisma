@@ -180,3 +180,18 @@ model PurchaseItem {
   fullPriceCents Int
   discountCents  Int      @default(0)
 }
+
+// Registro de tudo o que chega no webhook do gateway. Sem relação com outras
+// tabelas e sem unicidade: registra também pedido desconhecido e assinatura
+// inválida (a idempotência vem do estado do pedido, RN18).
+model WebhookEvent {
+  id               String   @id @default(uuid())
+  type             String
+  gatewayPaymentId String?
+  signatureValid   Boolean
+  payload          Json
+  // SIGNATURE_INVALID, ACTIVATED, REFUSED, PENDING, CANCELED_AT_PERIOD_END,
+  // IGNORED, UNKNOWN_ORDER, DIVERGENT, GATEWAY_ERROR
+  outcome          String
+  receivedAt       DateTime @default(now())
+}

@@ -32,7 +32,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — Regras puras e o registro de eventos**
+- [x] **Tarefa 1 — Regras puras e o registro de eventos**
   - Cobre: base para CA1, CA3, CA6 e CA7 (passo técnico)
   - Teste primeiro: testes unitários. `addCalendarMonth` dá 28/02 para 31/01, 29/02 em ano bissexto e 30/04 para 30/03. A máquina de estados aceita `in_process → approved` e `approved → refunded`, e recusa `approved → in_process` e qualquer saída de um estado final do pedido. Falham porque as funções não existem. A migration entra junto, sem teste próprio além do build e do `prisma validate`.
   - Arquivos previstos: `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/<data>_add_webhook_event/`, `apps/api/src/subscriptions/payment-state.ts`, `payment-state.spec.ts`, `period.ts`, `period.spec.ts`
