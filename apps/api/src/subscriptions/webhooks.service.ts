@@ -63,25 +63,40 @@ export class WebhooksService {
   }
 
   // Status, valor e pedido vêm da consulta ao gateway, nunca do corpo do aviso.
-  // O external_reference é o id do pedido. Só o aprovado tem efeito aqui; os
-  // demais casos ficam registrados como IGNORED.
-  private async processPayment(
-    gatewayPaymentId: string,
-  ): Promise<'ACTIVATED' | 'IGNORED'> {
+  // O external_reference é o id do pedido. Status fora dos tratados ficam
+  // registrados como IGNORED.
+  private async processPayment(gatewayPaymentId: string): Promise<string> {
     const payment = await this.gateway.getPayment(gatewayPaymentId);
-    if (payment.status !== 'approved' || !payment.externalReference) {
-      return 'IGNORED';
-    }
-    // TODO #37: pagamento aprovado depois das 24h ativa mesmo assim; o pedido
-    // vencido não vira EXPIRED no banco.
-    // TODO #38: um pagamento vale um período (1 mês), sem renovação automática.
-    return this.repository.applyApprovedPayment({
+    if (!payment.externalReference) return 'IGNORED';
+    const data = {
       orderId: payment.externalReference,
       gatewayPaymentId: payment.gatewayPaymentId,
       status: payment.status,
       statusDetail: payment.statusDetail,
       amountCents: payment.amountCents,
-      periodEnd: addCalendarMonth(this.clock.now(), 1),
-    });
+    };
+
+    switch (payment.status) {
+      case 'approved':
+        // TODO #37: pagamento aprovado depois das 24h ativa mesmo assim; o
+        // pedido vencido não vira EXPIRED no banco.
+        // TODO #38: um pagamento vale um período (1 mês), sem renovação
+        // automática.
+        return this.repository.applyApprovedPayment({
+          ...data,
+          periodEnd: addCalendarMonth(this.clock.now(), 1),
+        });
+      case 'rejected':
+      case 'cancelled':
+        return this.repository.applyRefusedPayment(data);
+      case 'in_process':
+      case 'pending':
+        return this.repository.applyPendingPayment(data);
+      case 'refunded':
+      case 'charged_back':
+        return this.repository.applyReversedPayment(data);
+      default:
+        return 'IGNORED';
+    }
   }
 }

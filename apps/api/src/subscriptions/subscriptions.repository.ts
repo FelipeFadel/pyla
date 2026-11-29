@@ -23,6 +23,14 @@ export interface NewPaymentData {
   amountCents: number;
 }
 
+export interface PaymentSnapshot {
+  orderId: string;
+  gatewayPaymentId: string;
+  status: string;
+  statusDetail?: string;
+  amountCents: number;
+}
+
 export interface NewWebhookEventData {
   type: string;
   gatewayPaymentId?: string;
@@ -79,28 +87,7 @@ export class SubscriptionsRepository {
       });
       if (!order) return 'IGNORED';
 
-      // INSERT ... ON CONFLICT DO NOTHING: duas notificações de um pagamento
-      // novo não estouram a unicidade (um P2002 abortaria a transação toda).
-      // Quem perde a corrida espera a outra gravar e lê o Payment dela.
-      await tx.payment.createMany({
-        data: {
-          orderId: order.id,
-          gatewayPaymentId: data.gatewayPaymentId,
-          status: data.status,
-          statusDetail: data.statusDetail,
-          amountCents: data.amountCents,
-        },
-        skipDuplicates: true,
-      });
-      const payment = await tx.payment.findUniqueOrThrow({
-        where: { gatewayPaymentId: data.gatewayPaymentId },
-      });
-      if (canAdvancePayment(payment.status, data.status)) {
-        await tx.payment.update({
-          where: { id: payment.id },
-          data: { status: data.status, statusDetail: data.statusDetail },
-        });
-      }
+      await this.savePayment(tx, order.id, data);
 
       if (!canTransitionOrder(order.status, SubscriptionOrderStatus.PAID)) {
         return 'IGNORED';
@@ -127,6 +114,109 @@ export class SubscriptionsRepository {
       });
       return 'ACTIVATED';
     });
+  }
+
+  // Pagamento recusado ou cancelado no gateway: grava o Payment e, só se o
+  // pedido ainda estava PENDING, passa para REFUSED (a pessoa segue gratuita).
+  applyRefusedPayment(data: PaymentSnapshot): Promise<'REFUSED' | 'IGNORED'> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.subscriptionOrder.findUnique({
+        where: { id: data.orderId },
+      });
+      if (!order) return 'IGNORED';
+      await this.savePayment(tx, order.id, data);
+
+      if (!canTransitionOrder(order.status, SubscriptionOrderStatus.REFUSED)) {
+        return 'IGNORED';
+      }
+      const { count } = await tx.subscriptionOrder.updateMany({
+        where: { id: order.id, status: SubscriptionOrderStatus.PENDING },
+        data: { status: SubscriptionOrderStatus.REFUSED },
+      });
+      return count === 1 ? 'REFUSED' : 'IGNORED';
+    });
+  }
+
+  // Pagamento em análise: só registra o Payment. Pedido e assinatura intactos.
+  // PENDING se o pedido segue pendente; IGNORED se já foi decidido.
+  applyPendingPayment(data: PaymentSnapshot): Promise<'PENDING' | 'IGNORED'> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.subscriptionOrder.findUnique({
+        where: { id: data.orderId },
+      });
+      if (!order) return 'IGNORED';
+      await this.savePayment(tx, order.id, data);
+      return order.status === SubscriptionOrderStatus.PENDING
+        ? 'PENDING'
+        : 'IGNORED';
+    });
+  }
+
+  // Estorno ou contestação de um pagamento que o Pyla já tinha como aprovado: a
+  // assinatura do usuário do pedido não renova (CANCELED, cancelAtPeriodEnd) e o
+  // período já pago é mantido (RN19). O pedido segue PAID. O updateMany sobre o
+  // Payment approved faz o efeito valer uma só vez.
+  applyReversedPayment(data: {
+    orderId: string;
+    gatewayPaymentId: string;
+    status: string;
+    statusDetail?: string;
+  }): Promise<'CANCELED_AT_PERIOD_END' | 'IGNORED'> {
+    return this.prisma.$transaction(async (tx) => {
+      const order = await tx.subscriptionOrder.findUnique({
+        where: { id: data.orderId },
+      });
+      if (!order || order.status !== SubscriptionOrderStatus.PAID) {
+        return 'IGNORED';
+      }
+      const { count } = await tx.payment.updateMany({
+        where: {
+          orderId: order.id,
+          gatewayPaymentId: data.gatewayPaymentId,
+          status: 'approved',
+        },
+        data: { status: data.status, statusDetail: data.statusDetail },
+      });
+      if (count !== 1) return 'IGNORED';
+
+      const subscription = await tx.subscription.updateMany({
+        where: { userId: order.userId },
+        data: {
+          status: SubscriptionStatus.CANCELED,
+          cancelAtPeriodEnd: true,
+        },
+      });
+      return subscription.count === 1 ? 'CANCELED_AT_PERIOD_END' : 'IGNORED';
+    });
+  }
+
+  // INSERT ... ON CONFLICT DO NOTHING: duas notificações de um pagamento novo
+  // não estouram a unicidade (um P2002 abortaria a transação toda). Quem perde
+  // a corrida espera a outra gravar e lê o Payment dela. O status só avança.
+  private async savePayment(
+    tx: Prisma.TransactionClient,
+    orderId: string,
+    data: Omit<PaymentSnapshot, 'orderId'>,
+  ): Promise<void> {
+    await tx.payment.createMany({
+      data: {
+        orderId,
+        gatewayPaymentId: data.gatewayPaymentId,
+        status: data.status,
+        statusDetail: data.statusDetail,
+        amountCents: data.amountCents,
+      },
+      skipDuplicates: true,
+    });
+    const payment = await tx.payment.findUniqueOrThrow({
+      where: { gatewayPaymentId: data.gatewayPaymentId },
+    });
+    if (canAdvancePayment(payment.status, data.status)) {
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: { status: data.status, statusDetail: data.statusDetail },
+      });
+    }
   }
 
   countPaymentsByOrder(orderId: string) {

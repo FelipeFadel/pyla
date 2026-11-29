@@ -57,7 +57,7 @@
   - Teste primeiro: e2e. A mesma notificação enviada em sequência e com `Promise.all` deixa um só `Payment`, o pedido `PAID` e um só período (o `currentPeriodEnd` da segunda não avança). As duas respostas são 2xx. Uma notificação `in_process` depois de o pedido estar `PAID` não altera nada e fica `IGNORED`. Uma aprovação para um pedido já `REFUSED` não ativa nada e fica `IGNORED`. Falha porque a Tarefa 4 não distingue a segunda vez. Aqui entra o `// TODO` da premissa do pagamento aprovado em pedido já recusado.
   - Arquivos previstos: `apps/api/src/subscriptions/webhooks.service.ts`, `subscriptions.repository.ts`, `apps/api/test/webhooks-idempotency.e2e-spec.ts`
 
-- [ ] **Tarefa 6 — Recusado, em análise e estorno**
+- [x] **Tarefa 6 — Recusado, em análise e estorno**
   - Cobre: CA4, CA5, CA7
   - Teste primeiro: e2e com o gateway falso. `rejected` e `cancelled` com o pedido `PENDING` deixam o pedido `REFUSED` e a pessoa gratuita (`isPremium` falso). `in_process` e `pending` deixam o pedido `PENDING`, sem assinatura, com evento gravado. `refunded` e `charged_back` de um pedido `PAID` põem a assinatura em `CANCELED` com `cancelAtPeriodEnd true` e mantêm o período, e `isPremium` continua verdadeiro até `currentPeriodEnd` e falso depois. O pedido continua `PAID`. Falha porque a Tarefa 4 só trata `approved`.
   - Arquivos previstos: `apps/api/src/subscriptions/webhooks.service.ts`, `subscriptions.repository.ts`, `apps/api/test/webhooks-statuses.e2e-spec.ts`
