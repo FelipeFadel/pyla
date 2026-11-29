@@ -52,7 +52,7 @@
   - Teste primeiro: e2e com notificação assinada e o gateway falso devolvendo `approved` com o `external_reference` do pedido e o valor certo. O pedido vira `PAID`, a assinatura fica `ACTIVE` com o plano e o preço do pedido e `currentPeriodEnd` de 1 mês de calendário a partir do relógio fixo, e o gateway foi consultado com o `data.id` da URL. Também com: pagamento que estava `in_process`, pedido vencido (relógio +25h) e usuário com assinatura vencida ou cancelada, que reaproveita a mesma linha (uma só `Subscription`). O webhook responde 200 sem sessão. Falha porque a Tarefa 3 só registra. Remove os dois `// TODO #8` da #7 e coloca os `// TODO` das premissas do pedido vencido e do período único.
   - Arquivos previstos: `apps/api/src/subscriptions/webhooks.service.ts`, `subscriptions.repository.ts`, `subscriptions.service.ts`, `apps/api/test/webhooks-approved.e2e-spec.ts`
 
-- [ ] **Tarefa 5 — A mesma notícia duas vezes e a notícia atrasada**
+- [x] **Tarefa 5 — A mesma notícia duas vezes e a notícia atrasada**
   - Cobre: CA3, CA6
   - Teste primeiro: e2e. A mesma notificação enviada em sequência e com `Promise.all` deixa um só `Payment`, o pedido `PAID` e um só período (o `currentPeriodEnd` da segunda não avança). As duas respostas são 2xx. Uma notificação `in_process` depois de o pedido estar `PAID` não altera nada e fica `IGNORED`. Uma aprovação para um pedido já `REFUSED` não ativa nada e fica `IGNORED`. Falha porque a Tarefa 4 não distingue a segunda vez. Aqui entra o `// TODO` da premissa do pagamento aprovado em pedido já recusado.
   - Arquivos previstos: `apps/api/src/subscriptions/webhooks.service.ts`, `subscriptions.repository.ts`, `apps/api/test/webhooks-idempotency.e2e-spec.ts`

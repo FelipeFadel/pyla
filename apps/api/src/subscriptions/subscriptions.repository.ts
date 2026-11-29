@@ -79,20 +79,23 @@ export class SubscriptionsRepository {
       });
       if (!order) return 'IGNORED';
 
-      const payment = await tx.payment.findUnique({
+      // INSERT ... ON CONFLICT DO NOTHING: duas notificações de um pagamento
+      // novo não estouram a unicidade (um P2002 abortaria a transação toda).
+      // Quem perde a corrida espera a outra gravar e lê o Payment dela.
+      await tx.payment.createMany({
+        data: {
+          orderId: order.id,
+          gatewayPaymentId: data.gatewayPaymentId,
+          status: data.status,
+          statusDetail: data.statusDetail,
+          amountCents: data.amountCents,
+        },
+        skipDuplicates: true,
+      });
+      const payment = await tx.payment.findUniqueOrThrow({
         where: { gatewayPaymentId: data.gatewayPaymentId },
       });
-      if (!payment) {
-        await tx.payment.create({
-          data: {
-            orderId: order.id,
-            gatewayPaymentId: data.gatewayPaymentId,
-            status: data.status,
-            statusDetail: data.statusDetail,
-            amountCents: data.amountCents,
-          },
-        });
-      } else if (canAdvancePayment(payment.status, data.status)) {
+      if (canAdvancePayment(payment.status, data.status)) {
         await tx.payment.update({
           where: { id: payment.id },
           data: { status: data.status, statusDetail: data.statusDetail },
