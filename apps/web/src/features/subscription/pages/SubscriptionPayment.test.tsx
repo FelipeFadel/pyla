@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { jsonResponse, stubFetch } from '../../auth/pages/testHelpers'
 import SubscriptionPage from './SubscriptionPage'
 
@@ -101,7 +101,7 @@ describe('SubscriptionPage: pagamento', () => {
     await abrirFormulario()
     await pagar()
 
-    await screen.findByText('Processando pagamento')
+    await screen.findByText('Estamos confirmando seu pagamento')
     const [url, init] = fetchMock.mock.calls[2]
     expect(url).toContain('/subscription-orders/o1/payments')
     expect(init.method).toBe('POST')
@@ -122,17 +122,17 @@ describe('SubscriptionPage: pagamento', () => {
     await abrirFormulario()
     await pagar()
 
-    await screen.findByText('Processando pagamento')
+    await screen.findByText('Estamos confirmando seu pagamento')
     expect(JSON.parse(fetchMock.mock.calls[2][1].body)).not.toHaveProperty('issuerId')
   })
 
-  it('PENDING: esconde o formulário e mostra "Processando pagamento" sem prometer premium', async () => {
+  it('PENDING: esconde o formulário e mostra "Estamos confirmando seu pagamento" sem prometer premium', async () => {
     stubFetch(plans(), order(), payment('PENDING'))
     render(<SubscriptionPage />)
     await abrirFormulario()
     await pagar()
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Processando pagamento')
+    expect(await screen.findByRole('status')).toHaveTextContent('Estamos confirmando seu pagamento')
     expect(screen.getByRole('status')).toHaveTextContent(/Mercado Pago confirmar/)
     expect(screen.queryByTestId('card-brick')).not.toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/aprovado|você é premium|já é premium/i)
@@ -158,7 +158,7 @@ describe('SubscriptionPage: pagamento', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     await pagar()
-    await screen.findByText('Processando pagamento')
+    await screen.findByText('Estamos confirmando seu pagamento')
     expect(fetchMock.mock.calls[4][0]).toContain('/subscription-orders/o2/payments')
   })
 
@@ -174,7 +174,7 @@ describe('SubscriptionPage: pagamento', () => {
     semFrasesProibidas()
 
     await pagar()
-    await screen.findByText('Processando pagamento')
+    await screen.findByText('Estamos confirmando seu pagamento')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -216,6 +216,130 @@ describe('SubscriptionPage: pagamento', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Pedido não encontrado.')
     expect(screen.getByRole('button', { name: 'Começar de novo' })).toBeInTheDocument()
+  })
+})
+
+describe('SubscriptionPage: confirmação sozinha do pagamento', () => {
+  const assign = vi.fn()
+
+  function pedido(status: string) {
+    return jsonResponse(200, {
+      data: {
+        id: 'o1',
+        planId: 'p1',
+        priceCents: 990,
+        status,
+        expiresAt: '2026-01-02T00:00:00.000Z',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    })
+  }
+
+  // Abre o formulário com relógio real e paga com o relógio falso, para o ciclo de 3 s ser nosso.
+  async function pagarComRelogioFalso(fetchMock: ReturnType<typeof stubFetch>) {
+    render(<SubscriptionPage />)
+    await abrirFormulario()
+    vi.useFakeTimers()
+    fireEvent.click(screen.getByTestId('card-brick'))
+    await avancar(0)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  }
+
+  async function avancar(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms)
+    })
+  }
+
+  beforeEach(() => {
+    assign.mockReset()
+    vi.stubGlobal('location', { assign })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('PENDING: mostra "Estamos confirmando seu pagamento" e consulta o pedido a cada 3 s', async () => {
+    const fetchMock = stubFetch(plans(), order(), payment('PENDING'), pedido('PENDING'), pedido('PENDING'))
+    await pagarComRelogioFalso(fetchMock)
+
+    expect(screen.getByRole('status')).toHaveTextContent('Estamos confirmando seu pagamento')
+    await avancar(2900)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+
+    await avancar(100)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    const [url, init] = fetchMock.mock.calls[3]
+    expect(url).toMatch(/\/subscription-orders\/o1$/)
+    expect(init.method).toBe('GET')
+
+    await avancar(3000)
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    semFrasesProibidas()
+  })
+
+  it('PAID: mostra "Premium ativo" sem recarregar e para de consultar', async () => {
+    const fetchMock = stubFetch(plans(), order(), payment('PENDING'), pedido('PAID'))
+    await pagarComRelogioFalso(fetchMock)
+
+    await avancar(3000)
+    expect(screen.getByRole('status')).toHaveTextContent('Premium ativo')
+    expect(screen.queryByText('Estamos confirmando seu pagamento')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('card-brick')).not.toBeInTheDocument()
+
+    await avancar(15000)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    semFrasesProibidas()
+  })
+
+  it('REFUSED: mostra a recusa com "Tentar de novo" e para de consultar', async () => {
+    const fetchMock = stubFetch(plans(), order(), payment('PENDING'), pedido('REFUSED'))
+    await pagarComRelogioFalso(fetchMock)
+
+    await avancar(3000)
+    expect(screen.getByRole('alert')).toHaveTextContent('Pagamento recusado')
+    expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+
+    await avancar(15000)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+  })
+
+  it('erro de rede e 5xx na consulta não derrubam a tela: a próxima consulta resolve', async () => {
+    const fetchMock = stubFetch(
+      plans(),
+      order(),
+      payment('PENDING'),
+      new TypeError('offline'),
+      jsonResponse(502, { message: 'fora do ar' }),
+      pedido('PAID'),
+    )
+    await pagarComRelogioFalso(fetchMock)
+
+    await avancar(3000)
+    await avancar(3000)
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    expect(screen.getByRole('status')).toHaveTextContent('Estamos confirmando seu pagamento')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    await avancar(3000)
+    expect(screen.getByRole('status')).toHaveTextContent('Premium ativo')
+  })
+
+  it('401 na consulta leva ao login e para de consultar', async () => {
+    const fetchMock = stubFetch(
+      plans(),
+      order(),
+      payment('PENDING'),
+      jsonResponse(401, { message: 'Sessão inválida' }),
+    )
+    await pagarComRelogioFalso(fetchMock)
+
+    await avancar(3000)
+    expect(assign).toHaveBeenCalledWith('/login')
+
+    await avancar(9000)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 })
 

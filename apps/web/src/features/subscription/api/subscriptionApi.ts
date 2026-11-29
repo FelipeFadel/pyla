@@ -48,6 +48,11 @@ export function createOrder(planId: string) {
   })
 }
 
+// Estado atual do pedido, só do dono. O cliente HTTP já leva ao login em 401.
+export function getOrder(orderId: string) {
+  return request<SubscriptionOrder>(`/subscription-orders/${orderId}`)
+}
+
 export function isAlreadyActive(failure: unknown) {
   return failure instanceof ApiError && failure.status === 409
 }
