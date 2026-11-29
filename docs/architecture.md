@@ -160,6 +160,25 @@
 **Pagamento e webhook (ID20, ID21)**
 - O pedido (`SubscriptionOrder`) é **criado no servidor** antes de ir ao
   gateway. O front nunca fala com o Mercado Pago com credencial.
+- **Checkout Transparente** com a **API de Pagamentos** do Mercado Pago. O
+  formulário de cartão é o Card Payment Brick (`@mercadopago/sdk-react`) dentro
+  do Pyla: o cartão vira *token* no navegador, o front envia o token à API e o
+  servidor chama `POST /v1/payments`. Só a Public Key (`VITE_MP_PUBLIC_KEY`)
+  existe no front.
+- O **valor cobrado vem sempre do pedido** (`order.priceCents`), nunca do
+  cliente.
+- A chamada ao gateway fica atrás da porta `PaymentGateway` (adaptador
+  `MercadoPagoGateway`, `fetch` nativo, sem SDK, timeout de 10 s).
+- **Cobrança dupla:** a chave de idempotência enviada ao Mercado Pago é
+  `<orderId>:<n>` (n = pagamentos já gravados + 1), então o reenvio da mesma
+  tentativa não cobra duas vezes. Um pagamento em andamento no mesmo pedido é
+  serializado pela trava otimista `payingSince` (janela de 30 s, liberada na
+  transação que grava o pagamento e num `finally`).
+- Falha do gateway vira **502** em português; o pedido segue PENDING e nenhum
+  `Payment` é gravado. Pagamento recusado marca o pedido REFUSED.
+- **Ninguém vira premium sem a confirmação assíncrona:** pagamento aprovado ou
+  em análise deixa o pedido PENDING. A ativação é do webhook e da reconciliação
+  (#8, US07).
 - O webhook é `@Public()` e valida o `x-signature` (HMAC-SHA256 sobre
   `id:{data.id};request-id:{x-request-id};ts:{ts};` com `MP_WEBHOOK_SECRET`)
   antes de qualquer leitura de estado.
@@ -298,9 +317,9 @@ web). Os e2e da api ficam em `apps/api/test/`.
 | :---------------- | :-------------------- | :------------------- |
 | Usuário | `User` | `id`, `email` (único), `passwordHash`, `tokenVersion`, `role` (CUSTOMER/ADMIN), `createdAt` |
 | Plano (oferta) | `Plan` | `id`, `name`, `nameKey` (único), `priceCents`, `active`, `createdAt`, `updatedAt` |
-| Plano / Assinatura | `Subscription` | `id`, `userId` (1:1), `status` (ACTIVE/CANCELED/EXPIRED), `currentPeriodEnd`, `cancelAtPeriodEnd` |
-| Pedido de assinatura | `SubscriptionOrder` | `id`, `userId`, `status` (PENDING/PAID/REFUSED/EXPIRED), `expiresAt` (criação + 24h), `gatewayReference`, `createdAt` |
-| Pagamento | `Payment` | `id`, `orderId`, `gatewayPaymentId` (único), `status`, `amount`, `paidAt` |
+| Plano / Assinatura | `Subscription` | `id`, `userId` (1:1), `planId`, `priceCents`, `status` (ACTIVE/CANCELED/EXPIRED), `currentPeriodEnd?`, `cancelAtPeriodEnd`, `createdAt` |
+| Pedido de assinatura | `SubscriptionOrder` | `id`, `userId`, `planId`, `priceCents` (preço do plano no momento do pedido e valor cobrado), `status` (PENDING/PAID/REFUSED/EXPIRED), `expiresAt` (criação + 24h), `payingSince?` (trava de pagamento em andamento), `createdAt`; índice `[userId, status]` |
+| Pagamento | `Payment` | `id`, `orderId`, `gatewayPaymentId` (único), `status` (texto do gateway), `statusDetail?`, `amountCents`, `createdAt` |
 | Evento de webhook | `WebhookEvent` | `id`, `gatewayEventId` (único), `type`, `signatureValid`, `payload`, `receivedAt`, `outcome` |
 | Categoria | `Category` | `id`, `name`, `ownerId?` (nulo = fixa do sistema), `archivedAt?` (ainda não existe no schema: entra com a US11) |
 | Loja | `Store` | `id`, `userId`, `name`, `normalizedName`, `latitude?`, `longitude?` (as coordenadas ainda não existem no schema: entram com a sugestão por localização) |
@@ -318,6 +337,9 @@ web). Os e2e da api ficam em `apps/api/test/`.
 - **Dinheiro é centavo inteiro (`Int`, campos `...Cents`)**, nunca `float`.
   Quantidade e tamanho de embalagem são `Decimal`. O valor de um item é
   `round(fullPriceCents × quantity) − discountCents`, meio-centavo para cima.
+- **`Payment.amountCents` é centavo inteiro**, como todo dinheiro do modelo. O
+  id do pedido vai ao Mercado Pago como `external_reference`; por isso o pedido
+  não guarda `gatewayReference`.
 - **Valores calculados não são persistidos:** custo por unidade, preço com
   desconto do item, total da compra e **desconto de caixa** (soma dos itens −
   `paidTotalCents`, RN08).
@@ -349,6 +371,7 @@ web). Os e2e da api ficam em `apps/api/test/`.
 erDiagram
     User ||--o| Subscription : "possui"
     Plan ||--o{ Subscription : "é contratado em"
+    Plan ||--o{ SubscriptionOrder : "é escolhido em"
     User ||--o{ SubscriptionOrder : "gera"
     User ||--o{ Store : "cadastra"
     User ||--o{ Product : "cadastra"
@@ -390,18 +413,21 @@ erDiagram
     SubscriptionOrder {
         uuid id PK
         uuid userId FK
+        uuid planId FK
+        int priceCents "preço no pedido e valor cobrado"
         enum status "PENDING|PAID|REFUSED|EXPIRED"
         datetime expiresAt
-        string gatewayReference
+        datetime payingSince "trava de pagamento em andamento"
         datetime createdAt
     }
     Payment {
         uuid id PK
         uuid orderId FK
         string gatewayPaymentId UK
-        enum status
-        decimal amount
-        datetime paidAt
+        string status "texto do gateway"
+        string statusDetail
+        int amountCents
+        datetime createdAt
     }
     WebhookEvent {
         uuid id PK
@@ -530,6 +556,7 @@ pedido para apontar (RN18).
 | Categorias | `categories` | `JwtAuthGuard` global | `CategoriesRepository` | US02 |
 | Produtos | `products` | `JwtAuthGuard` global | `ProductsRepository` | US02 |
 | Compras (com lojas e itens) | `purchases` | `JwtAuthGuard` global | `PurchasesRepository` | US02 |
+| Assinatura (pedido e pagamento) | `subscriptions` | `JwtAuthGuard` global | `SubscriptionsRepository` | US06 |
 
 ---
 
