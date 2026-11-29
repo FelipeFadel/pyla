@@ -29,6 +29,10 @@ export type OpenOrderResult =
 const MAX_ATTEMPTS = 3;
 const SERIALIZATION_CONFLICT = 'P2034';
 
+// Maior que o timeout de 10 s do gateway.
+const PAY_LOCK_WINDOW_MS = 30_000;
+const BLOCKING_PAYMENT_STATUSES = ['approved', 'in_process'];
+
 @Injectable()
 export class SubscriptionsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -42,6 +46,39 @@ export class SubscriptionsRepository {
     return this.prisma.payment.count({ where: { orderId } });
   }
 
+  // Há pagamento que bloqueia novo pagamento: aprovado ou em análise.
+  async hasBlockingPayment(orderId: string): Promise<boolean> {
+    const count = await this.prisma.payment.count({
+      where: { orderId, status: { in: BLOCKING_PAYMENT_STATUSES } },
+    });
+    return count > 0;
+  }
+
+  // Trava otimista atômica: só uma requisição por vez paga o mesmo pedido.
+  // Passada a janela, a trava de um processo que morreu é ignorada.
+  // Devolve false se outra requisição já está pagando.
+  async acquirePayLock(orderId: string, now: Date): Promise<boolean> {
+    const { count } = await this.prisma.subscriptionOrder.updateMany({
+      where: {
+        id: orderId,
+        status: SubscriptionOrderStatus.PENDING,
+        OR: [
+          { payingSince: null },
+          { payingSince: { lt: new Date(now.getTime() - PAY_LOCK_WINDOW_MS) } },
+        ],
+      },
+      data: { payingSince: now },
+    });
+    return count > 0;
+  }
+
+  async releasePayLock(orderId: string): Promise<void> {
+    await this.prisma.subscriptionOrder.updateMany({
+      where: { id: orderId },
+      data: { payingSince: null },
+    });
+  }
+
   // Grava o pagamento e, se o gateway recusou, passa o pedido de PENDING para
   // REFUSED, na mesma transação. A atualização é condicional ao status atual:
   // pedido em estado final não volta. Devolve o status do pedido após a gravação.
@@ -50,6 +87,11 @@ export class SubscriptionsRepository {
   ): Promise<SubscriptionOrderStatus> {
     return this.prisma.$transaction(async (tx) => {
       await tx.payment.create({ data });
+      // Libera a trava de pagamento junto com a gravação.
+      await tx.subscriptionOrder.updateMany({
+        where: { id: data.orderId },
+        data: { payingSince: null },
+      });
       if (data.status === 'rejected') {
         await tx.subscriptionOrder.updateMany({
           where: { id: data.orderId, status: SubscriptionOrderStatus.PENDING },

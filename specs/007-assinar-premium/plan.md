@@ -77,7 +77,7 @@
   - Teste primeiro: e2e com o gateway falso respondendo `rejected`. Responde 201 com `orderStatus: REFUSED` e `paymentStatus: rejected`. O `Payment` fica gravado. Um novo `POST /subscription-orders` depois disso cria um pedido novo (201). Falha porque a Tarefa 5 deixa todo pedido pendente.
   - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.service.ts`, `apps/api/test/subscription-orders-refused.e2e-spec.ts`
 
-- [ ] **Tarefa 7 — Recusar pagamento indevido sem chamar o gateway**
+- [x] **Tarefa 7 — Recusar pagamento indevido sem chamar o gateway**
   - Cobre: CA6, CA10
   - Teste primeiro: e2e, com um contador de chamadas no gateway falso. Pagar de novo um pedido que já tem pagamento `approved` ou `in_process` responde 409. Pagar o pedido de outro usuário responde 404. Pagar um pedido `REFUSED` responde 409. Pagar um pedido pendente vencido responde 409. Em todos os casos, o gateway falso recebeu zero chamadas. Falha porque a Tarefa 5 chama o gateway sempre.
   - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.service.ts`, `subscriptions.repository.ts`, `apps/api/test/subscription-orders-pay-guards.e2e-spec.ts`

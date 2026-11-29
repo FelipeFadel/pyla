@@ -1,9 +1,11 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Clock } from '../common/clock.js';
+import { SubscriptionOrderStatus } from '../generated/prisma/enums.js';
 import { PlansService } from '../plans/plans.service.js';
 import type { CreateSubscriptionOrderDto } from './dto/create-subscription-order.dto.js';
 import type { PayOrderDto } from './dto/pay-order.dto.js';
@@ -12,9 +14,14 @@ import { SubscriptionsRepository } from './subscriptions.repository.js';
 
 const ORDER_TTL_MS = 24 * 60 * 60 * 1000;
 const PAYMENT_DESCRIPTION = 'Assinatura Pyla Premium';
+const PAYMENT_EXISTS_RESPONSE = {
+  message: 'Já existe um pagamento em andamento ou aprovado para este pedido.',
+};
 
 @Injectable()
 export class SubscriptionsService {
+  private readonly logger = new Logger(SubscriptionsService.name);
+
   constructor(
     private readonly repository: SubscriptionsRepository,
     private readonly plansService: PlansService,
@@ -58,32 +65,87 @@ export class SubscriptionsService {
     if (!order) {
       throw new NotFoundException({ message: 'Pedido não encontrado.' });
     }
-    const attempt = (await this.repository.countPaymentsByOrder(order.id)) + 1;
-    const result = await this.gateway.createCardPayment({
-      // O valor é sempre o do pedido, nunca o do cliente.
-      amountCents: order.priceCents,
-      token: dto.token,
-      paymentMethodId: dto.paymentMethodId,
-      issuerId: dto.issuerId,
-      payer: dto.payer,
-      orderId: order.id,
-      description: PAYMENT_DESCRIPTION,
-      idempotencyKey: `${order.id}:${attempt}`,
-    });
-    // Recusado: o pedido vira REFUSED junto com a gravação do pagamento.
-    // Aprovado ou em análise: o pedido segue PENDING. Quem concede premium é
-    // a confirmação assíncrona do gateway (#8), não esta resposta.
-    const orderStatus = await this.repository.recordPayment({
-      orderId: order.id,
-      gatewayPaymentId: result.gatewayPaymentId,
-      status: result.status,
-      statusDetail: result.statusDetail,
-      amountCents: order.priceCents,
-    });
-    return {
-      orderId: order.id,
-      orderStatus,
-      paymentStatus: result.status,
-    };
+    // Todas as recusas abaixo acontecem antes de qualquer chamada ao gateway.
+    if (order.status !== SubscriptionOrderStatus.PENDING) {
+      throw new ConflictException({
+        message: 'Este pedido não está mais pendente.',
+      });
+    }
+    const now = this.clock.now();
+    // Vencido não é alterado aqui: a expiração por job é da #37.
+    if (order.expiresAt.getTime() <= now.getTime()) {
+      throw new ConflictException({ message: 'Este pedido está vencido.' });
+    }
+    if (await this.repository.hasBlockingPayment(order.id)) {
+      throw new ConflictException(PAYMENT_EXISTS_RESPONSE);
+    }
+    if (!(await this.repository.acquirePayLock(order.id, now))) {
+      throw new ConflictException({
+        message: 'Já existe um pagamento em andamento para este pedido.',
+      });
+    }
+    let recorded = false;
+    try {
+      // Revalida já com a trava: outra requisição pode ter gravado um pagamento
+      // (e liberado a trava) entre a checagem acima e a aquisição. Sem isso
+      // haveria cobrança dupla. O finally libera a trava.
+      const current = await this.repository.findOrderByIdAndUser(
+        order.id,
+        userId,
+      );
+      if (current?.status !== SubscriptionOrderStatus.PENDING) {
+        throw new ConflictException({
+          message: 'Este pedido não está mais pendente.',
+        });
+      }
+      if (await this.repository.hasBlockingPayment(order.id)) {
+        throw new ConflictException(PAYMENT_EXISTS_RESPONSE);
+      }
+      const attempt =
+        (await this.repository.countPaymentsByOrder(order.id)) + 1;
+      const result = await this.gateway.createCardPayment({
+        // O valor é sempre o do pedido, nunca o do cliente.
+        amountCents: order.priceCents,
+        token: dto.token,
+        paymentMethodId: dto.paymentMethodId,
+        issuerId: dto.issuerId,
+        payer: dto.payer,
+        orderId: order.id,
+        description: PAYMENT_DESCRIPTION,
+        idempotencyKey: `${order.id}:${attempt}`,
+      });
+      // Recusado: o pedido vira REFUSED junto com a gravação do pagamento.
+      // Aprovado ou em análise: o pedido segue PENDING. Quem concede premium é
+      // a confirmação assíncrona do gateway (#8), não esta resposta.
+      // A gravação também libera a trava de pagamento.
+      const orderStatus = await this.repository.recordPayment({
+        orderId: order.id,
+        gatewayPaymentId: result.gatewayPaymentId,
+        status: result.status,
+        statusDetail: result.statusDetail,
+        amountCents: order.priceCents,
+      });
+      recorded = true;
+      return {
+        orderId: order.id,
+        orderStatus,
+        paymentStatus: result.status,
+      };
+    } finally {
+      // Falha do gateway ou da gravação: libera para o usuário tentar de novo.
+      if (!recorded) await this.releasePayLockSafely(order.id);
+    }
+  }
+
+  // A falha ao liberar a trava não pode mascarar o erro original: só registra.
+  private async releasePayLockSafely(orderId: string) {
+    try {
+      await this.repository.releasePayLock(orderId);
+    } catch (error) {
+      this.logger.error(
+        `Falha ao liberar a trava de pagamento do pedido ${orderId}`,
+        error instanceof Error ? error.stack : undefined,
+      );
+    }
   }
 }

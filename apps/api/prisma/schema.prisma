@@ -72,18 +72,22 @@ enum SubscriptionOrderStatus {
 }
 
 model SubscriptionOrder {
-  id         String                  @id @default(uuid())
-  userId     String
-  user       User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
-  planId     String
-  plan       Plan                    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  id          String                  @id @default(uuid())
+  userId      String
+  user        User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  planId      String
+  plan        Plan                    @relation(fields: [planId], references: [id], onDelete: Restrict)
   // Preço do plano no momento do pedido, em centavos: é o valor cobrado.
-  priceCents Int
-  status     SubscriptionOrderStatus @default(PENDING)
+  priceCents  Int
+  status      SubscriptionOrderStatus @default(PENDING)
   // Criação + 24h, calculado pelo Clock.
-  expiresAt  DateTime
-  createdAt  DateTime                @default(now())
-  payments   Payment[]
+  expiresAt   DateTime
+  createdAt   DateTime                @default(now())
+  // Trava otimista de pagamento em andamento: serializa dois pagamentos
+  // simultâneos do mesmo pedido sem segurar transação durante a chamada HTTP
+  // ao gateway. Expira sozinha (janela no repository) se o processo morrer.
+  payingSince DateTime?
+  payments    Payment[]
 
   // Consulta do pedido pendente por usuário (RN17).
   @@index([userId, status])
