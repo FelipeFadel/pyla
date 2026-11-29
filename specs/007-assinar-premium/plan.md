@@ -87,7 +87,7 @@
   - Teste primeiro: e2e com o gateway falso lançando `GatewayUnavailableError`. Responde 502 com mensagem em português, no formato de erro da §2.1. O pedido continua `PENDING`, sem `Payment`. Uma segunda tentativa, com o gateway respondendo `approved`, funciona e reutiliza a mesma `X-Idempotency-Key` (n não avançou). Falha porque o erro ainda vira 500.
   - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.service.ts`, `apps/api/test/subscription-orders-gateway-down.e2e-spec.ts`
 
-- [ ] **Tarefa 9 — Tela de assinatura: escolher o plano e abrir o formulário**
+- [x] **Tarefa 9 — Tela de assinatura: escolher o plano e abrir o formulário**
   - Cobre: CA1, CA2, CA7 e CA8 (front)
   - Teste primeiro: teste de página com API falsa. Confere:
     - `/assinatura` lista os planos de `GET /plans/available` com nome e preço "R$ X,XX / mês" e os quatro benefícios do PRD;

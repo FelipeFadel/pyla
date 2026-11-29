@@ -36,6 +36,9 @@ export default function HomePage() {
           {error}
         </p>
       )}
+      <Link to="/assinatura" className="font-semibold text-primaria">
+        Assinar o premium
+      </Link>
       {session.role === 'ADMIN' && (
         <Link to="/admin/planos" className="font-semibold text-primaria">
           Gerenciar planos

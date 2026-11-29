@@ -27,6 +27,12 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        path: '/assinatura',
+        lazy: async () => ({
+          Component: (await import('../features/subscription/pages/SubscriptionPage')).default,
+        }),
+      },
+      {
         element: <RequireAdmin />,
         children: [
           {
