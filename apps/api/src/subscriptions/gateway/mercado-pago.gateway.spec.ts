@@ -1,5 +1,9 @@
 import type { ConfigService } from '@nestjs/config';
-import { GatewayUnavailableError, type CardPaymentInput } from './payment-gateway.js';
+import {
+  GatewayUnavailableError,
+  PaymentNotFoundError,
+  type CardPaymentInput,
+} from './payment-gateway.js';
 import { MercadoPagoGateway } from './mercado-pago.gateway.js';
 
 const TOKEN = 'TEST-segredo-do-mercado-pago';
@@ -146,5 +150,116 @@ describe('MercadoPagoGateway', () => {
     const e = erro as GatewayUnavailableError;
     expect(e).toBeInstanceOf(GatewayUnavailableError);
     expect(JSON.stringify(e, Object.getOwnPropertyNames(e))).not.toContain(TOKEN);
+  });
+
+  describe('getPayment', () => {
+    it('consulta GET /v1/payments/{id} com o token e converte a resposta', async () => {
+      fetchFalso.mockResolvedValue(
+        resposta(200, {
+          id: 123,
+          status: 'approved',
+          status_detail: 'accredited',
+          transaction_amount: 19.9,
+          external_reference: 'order-1',
+        }),
+      );
+
+      await expect(criarGateway().getPayment('123')).resolves.toEqual({
+        gatewayPaymentId: '123',
+        status: 'approved',
+        statusDetail: 'accredited',
+        amountCents: 1990,
+        externalReference: 'order-1',
+      });
+
+      const [url, init] = fetchFalso.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.mercadopago.com/v1/payments/123');
+      expect(init.method).toBe('GET');
+      const headers = init.headers as Record<string, string>;
+      expect(headers.Authorization).toBe(`Bearer ${TOKEN}`);
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+    });
+
+    it.each([
+      [19.9, 1990],
+      [0.29, 29],
+      [1.15, 115],
+      [100, 10000],
+    ])('converte %s reais para %s centavos sem erro de ponto flutuante', async (reais, centavos) => {
+      fetchFalso.mockResolvedValue(
+        resposta(200, { id: 1, status: 'approved', transaction_amount: reais }),
+      );
+
+      const pagamento = await criarGateway().getPayment('1');
+
+      expect(pagamento.amountCents).toBe(centavos);
+    });
+
+    it('external_reference ausente vira undefined', async () => {
+      fetchFalso.mockResolvedValue(
+        resposta(200, { id: 1, status: 'pending', transaction_amount: 10 }),
+      );
+
+      const pagamento = await criarGateway().getPayment('1');
+
+      expect(pagamento.externalReference).toBeUndefined();
+    });
+
+    it('404 vira PaymentNotFoundError', async () => {
+      fetchFalso.mockResolvedValue(resposta(404, { message: 'not found' }));
+      await expect(criarGateway().getPayment('999')).rejects.toBeInstanceOf(
+        PaymentNotFoundError,
+      );
+    });
+
+    it('lança GatewayUnavailableError em 5xx', async () => {
+      fetchFalso.mockResolvedValue(resposta(503, { message: 'fora' }));
+      await expect(criarGateway().getPayment('1')).rejects.toBeInstanceOf(
+        GatewayUnavailableError,
+      );
+    });
+
+    it('lança GatewayUnavailableError em erro de rede', async () => {
+      fetchFalso.mockRejectedValue(new TypeError('fetch failed'));
+      await expect(criarGateway().getPayment('1')).rejects.toBeInstanceOf(
+        GatewayUnavailableError,
+      );
+    });
+
+    it('lança GatewayUnavailableError em timeout', async () => {
+      fetchFalso.mockRejectedValue(new DOMException('timeout', 'TimeoutError'));
+      await expect(criarGateway().getPayment('1')).rejects.toBeInstanceOf(
+        GatewayUnavailableError,
+      );
+    });
+
+    it('não vaza o token na mensagem nem no objeto do erro', async () => {
+      fetchFalso.mockRejectedValue(new Error(`falha com Bearer ${TOKEN}`));
+
+      const erro = await criarGateway()
+        .getPayment('1')
+        .catch((e: unknown) => e);
+
+      expect(erro).toBeInstanceOf(GatewayUnavailableError);
+      const e = erro as GatewayUnavailableError;
+      expect(e.message).not.toContain(TOKEN);
+      expect(JSON.stringify(e, Object.getOwnPropertyNames(e))).not.toContain(
+        TOKEN,
+      );
+    });
+
+    it('não vaza o token quando o gateway responde erro', async () => {
+      fetchFalso.mockResolvedValue(resposta(500, { echo: `Bearer ${TOKEN}` }));
+
+      const erro = await criarGateway()
+        .getPayment('1')
+        .catch((e: unknown) => e);
+
+      const e = erro as GatewayUnavailableError;
+      expect(e).toBeInstanceOf(GatewayUnavailableError);
+      expect(JSON.stringify(e, Object.getOwnPropertyNames(e))).not.toContain(
+        TOKEN,
+      );
+    });
   });
 });

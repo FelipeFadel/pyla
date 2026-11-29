@@ -37,7 +37,7 @@
   - Teste primeiro: testes unitários. `addCalendarMonth` dá 28/02 para 31/01, 29/02 em ano bissexto e 30/04 para 30/03. A máquina de estados aceita `in_process → approved` e `approved → refunded`, e recusa `approved → in_process` e qualquer saída de um estado final do pedido. Falham porque as funções não existem. A migration entra junto, sem teste próprio além do build e do `prisma validate`.
   - Arquivos previstos: `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/<data>_add_webhook_event/`, `apps/api/src/subscriptions/payment-state.ts`, `payment-state.spec.ts`, `period.ts`, `period.spec.ts`
 
-- [ ] **Tarefa 2 — Consultar o pagamento no gateway e configurar o segredo**
+- [x] **Tarefa 2 — Consultar o pagamento no gateway e configurar o segredo**
   - Cobre: base para CA1, CA9 (passo técnico) e CA11 (configuração)
   - Teste primeiro: teste unitário do `MercadoPagoGateway` com `fetch` falso. `getPayment('123')` chama `GET /v1/payments/123` com `Authorization: Bearer <token>` e devolve `{ gatewayPaymentId, status, statusDetail, amountCents, externalReference }`, com `transaction_amount` em reais convertido para centavos sem erro de ponto flutuante (19.9 → 1990). 404 do gateway vira `PaymentNotFoundError`. 5xx, erro de rede e timeout lançam `GatewayUnavailableError`, e o token não aparece na mensagem. Mais um teste de `validateEnv`: sem `MP_WEBHOOK_SECRET`, a API não sobe. Falham porque nada disso existe.
   - Arquivos previstos: `apps/api/src/subscriptions/gateway/payment-gateway.ts`, `mercado-pago.gateway.ts`, `mercado-pago.gateway.spec.ts`, `apps/api/src/config/env.validation.ts`, o teste de config, `apps/api/.env.example`, o workflow de CI (valor fictício), o gateway falso dos e2e

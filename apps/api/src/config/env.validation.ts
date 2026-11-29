@@ -3,6 +3,7 @@ const REQUIRED_VARIABLES = [
   'JWT_SECRET',
   'WEB_ORIGIN',
   'MP_ACCESS_TOKEN',
+  'MP_WEBHOOK_SECRET',
 ] as const;
 
 // Usado em ConfigModule.forRoot({ validate }). Vazio vale como ausente.
