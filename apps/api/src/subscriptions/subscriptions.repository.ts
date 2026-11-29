@@ -39,6 +39,17 @@ export interface NewWebhookEventData {
   outcome: string;
 }
 
+// Resultado de aplicar um pagamento consultado no gateway. É também o outcome
+// gravado no WebhookEvent (junto com os de assinatura e de gateway fora).
+export type PaymentOutcome =
+  | 'ACTIVATED'
+  | 'REFUSED'
+  | 'PENDING'
+  | 'CANCELED_AT_PERIOD_END'
+  | 'IGNORED'
+  | 'UNKNOWN_ORDER'
+  | 'DIVERGENT';
+
 // Resultado da tentativa de abrir um pedido (RN17).
 export type OpenOrderResult =
   | { outcome: 'ALREADY_PREMIUM' }
@@ -71,8 +82,12 @@ export class SubscriptionsRepository {
   // existir, ligando pelo external_reference), passa o pedido de PENDING para
   // PAID e, só se essa passagem aconteceu agora, ativa a assinatura do usuário.
   // O updateMany condicional é o que garante o efeito uma única vez (RN18).
-  // Devolve ACTIVATED se houve efeito e IGNORED se o pedido não existe ou não
-  // estava mais pendente.
+  // O valor que vale é o do pedido: se o pago não bate com order.priceCents,
+  // nada é gravado (nem o Payment, para um valor divergente não parecer
+  // legítimo) e devolve DIVERGENT. A comparação usa o pedido lido na própria
+  // transação, antes do updateMany.
+  // Devolve ACTIVATED se houve efeito, UNKNOWN_ORDER se o pedido não existe e
+  // IGNORED se não estava mais pendente.
   applyApprovedPayment(data: {
     orderId: string;
     gatewayPaymentId: string;
@@ -80,12 +95,13 @@ export class SubscriptionsRepository {
     statusDetail?: string;
     amountCents: number;
     periodEnd: Date;
-  }): Promise<'ACTIVATED' | 'IGNORED'> {
+  }): Promise<'ACTIVATED' | 'IGNORED' | 'UNKNOWN_ORDER' | 'DIVERGENT'> {
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.subscriptionOrder.findUnique({
         where: { id: data.orderId },
       });
-      if (!order) return 'IGNORED';
+      if (!order) return 'UNKNOWN_ORDER';
+      if (data.amountCents !== order.priceCents) return 'DIVERGENT';
 
       await this.savePayment(tx, order.id, data);
 
@@ -118,12 +134,12 @@ export class SubscriptionsRepository {
 
   // Pagamento recusado ou cancelado no gateway: grava o Payment e, só se o
   // pedido ainda estava PENDING, passa para REFUSED (a pessoa segue gratuita).
-  applyRefusedPayment(data: PaymentSnapshot): Promise<'REFUSED' | 'IGNORED'> {
+  applyRefusedPayment(data: PaymentSnapshot): Promise<'REFUSED' | 'IGNORED' | 'UNKNOWN_ORDER'> {
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.subscriptionOrder.findUnique({
         where: { id: data.orderId },
       });
-      if (!order) return 'IGNORED';
+      if (!order) return 'UNKNOWN_ORDER';
       await this.savePayment(tx, order.id, data);
 
       if (!canTransitionOrder(order.status, SubscriptionOrderStatus.REFUSED)) {
@@ -139,12 +155,12 @@ export class SubscriptionsRepository {
 
   // Pagamento em análise: só registra o Payment. Pedido e assinatura intactos.
   // PENDING se o pedido segue pendente; IGNORED se já foi decidido.
-  applyPendingPayment(data: PaymentSnapshot): Promise<'PENDING' | 'IGNORED'> {
+  applyPendingPayment(data: PaymentSnapshot): Promise<'PENDING' | 'IGNORED' | 'UNKNOWN_ORDER'> {
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.subscriptionOrder.findUnique({
         where: { id: data.orderId },
       });
-      if (!order) return 'IGNORED';
+      if (!order) return 'UNKNOWN_ORDER';
       await this.savePayment(tx, order.id, data);
       return order.status === SubscriptionOrderStatus.PENDING
         ? 'PENDING'
@@ -161,12 +177,13 @@ export class SubscriptionsRepository {
     gatewayPaymentId: string;
     status: string;
     statusDetail?: string;
-  }): Promise<'CANCELED_AT_PERIOD_END' | 'IGNORED'> {
+  }): Promise<'CANCELED_AT_PERIOD_END' | 'IGNORED' | 'UNKNOWN_ORDER'> {
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.subscriptionOrder.findUnique({
         where: { id: data.orderId },
       });
-      if (!order || order.status !== SubscriptionOrderStatus.PAID) {
+      if (!order) return 'UNKNOWN_ORDER';
+      if (order.status !== SubscriptionOrderStatus.PAID) {
         return 'IGNORED';
       }
       const { count } = await tx.payment.updateMany({

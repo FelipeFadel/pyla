@@ -1,9 +1,21 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Clock } from '../common/clock.js';
-import { PaymentGateway } from './gateway/payment-gateway.js';
+import {
+  GatewayUnavailableError,
+  PaymentGateway,
+  PaymentNotFoundError,
+} from './gateway/payment-gateway.js';
 import { addCalendarMonth } from './period.js';
-import { SubscriptionsRepository } from './subscriptions.repository.js';
+import {
+  PaymentOutcome,
+  SubscriptionsRepository,
+} from './subscriptions.repository.js';
 import { verifyWebhookSignature } from './webhook-signature.js';
 
 export interface WebhookRequest {
@@ -19,6 +31,8 @@ function text(value: unknown): string | undefined {
 
 @Injectable()
 export class WebhooksService {
+  private readonly logger = new Logger(WebhooksService.name);
+
   constructor(
     private readonly repository: SubscriptionsRepository,
     private readonly clock: Clock,
@@ -51,7 +65,7 @@ export class WebhooksService {
       throw new UnauthorizedException({ message: 'Assinatura inválida.' });
     }
 
-    const outcome =
+    const outcome: PaymentOutcome | 'GATEWAY_ERROR' =
       type === 'payment' && dataId
         ? await this.processPayment(dataId)
         : 'IGNORED';
@@ -60,14 +74,35 @@ export class WebhooksService {
       signatureValid: true,
       outcome,
     });
+    // Gateway fora: o evento fica gravado e o 5xx faz o gateway reenviar o aviso.
+    if (outcome === 'GATEWAY_ERROR') {
+      throw new BadGatewayException({
+        message:
+          'Não foi possível consultar o gateway de pagamento. Tente novamente em instantes.',
+      });
+    }
   }
 
   // Status, valor e pedido vêm da consulta ao gateway, nunca do corpo do aviso.
   // O external_reference é o id do pedido. Status fora dos tratados ficam
   // registrados como IGNORED.
-  private async processPayment(gatewayPaymentId: string): Promise<string> {
-    const payment = await this.gateway.getPayment(gatewayPaymentId);
-    if (!payment.externalReference) return 'IGNORED';
+  private async processPayment(
+    gatewayPaymentId: string,
+  ): Promise<PaymentOutcome | 'GATEWAY_ERROR'> {
+    let payment;
+    try {
+      payment = await this.gateway.getPayment(gatewayPaymentId);
+    } catch (error) {
+      if (error instanceof PaymentNotFoundError) return 'UNKNOWN_ORDER';
+      if (error instanceof GatewayUnavailableError) {
+        this.logger.warn(
+          `Gateway indisponível na consulta do pagamento ${gatewayPaymentId}: ${error.message}`,
+        );
+        return 'GATEWAY_ERROR';
+      }
+      throw error;
+    }
+    if (!payment.externalReference) return 'UNKNOWN_ORDER';
     const data = {
       orderId: payment.externalReference,
       gatewayPaymentId: payment.gatewayPaymentId,

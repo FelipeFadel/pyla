@@ -62,7 +62,7 @@
   - Teste primeiro: e2e com o gateway falso. `rejected` e `cancelled` com o pedido `PENDING` deixam o pedido `REFUSED` e a pessoa gratuita (`isPremium` falso). `in_process` e `pending` deixam o pedido `PENDING`, sem assinatura, com evento gravado. `refunded` e `charged_back` de um pedido `PAID` põem a assinatura em `CANCELED` com `cancelAtPeriodEnd true` e mantêm o período, e `isPremium` continua verdadeiro até `currentPeriodEnd` e falso depois. O pedido continua `PAID`. Falha porque a Tarefa 4 só trata `approved`.
   - Arquivos previstos: `apps/api/src/subscriptions/webhooks.service.ts`, `subscriptions.repository.ts`, `apps/api/test/webhooks-statuses.e2e-spec.ts`
 
-- [ ] **Tarefa 7 — Pedido desconhecido, valor divergente e gateway fora**
+- [x] **Tarefa 7 — Pedido desconhecido, valor divergente e gateway fora**
   - Cobre: CA8, CA9, CA10
   - Teste primeiro: e2e com o gateway falso. `PaymentNotFoundError` e um `external_reference` que não é de nenhum pedido respondem 200, gravam `UNKNOWN_ORDER` e não mudam nada. Aprovado com valor diferente de `order.priceCents` deixa o pedido `PENDING`, sem assinatura, e grava `DIVERGENT`. `GatewayUnavailableError` na consulta responde 502 no formato da §2.1, grava `GATEWAY_ERROR` e não muda nada. Depois, o mesmo aviso com o gateway de volta ativa normalmente. Falha porque hoje esses casos viram 500 ou ativam.
   - Arquivos previstos: `apps/api/src/subscriptions/webhooks.service.ts`, `apps/api/test/webhooks-unhappy.e2e-spec.ts`
