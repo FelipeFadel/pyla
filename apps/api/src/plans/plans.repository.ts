@@ -34,6 +34,10 @@ export class PlansRepository {
     return this.prisma.plan.findMany({ orderBy: { nameKey: 'asc' } });
   }
 
+  findActiveById(id: string) {
+    return this.prisma.plan.findFirst({ where: { id, active: true } });
+  }
+
   findAllActive() {
     return this.prisma.plan.findMany({
       where: { active: true },

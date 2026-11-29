@@ -28,6 +28,10 @@ const DEFAULTS: Record<number, { error: string; message: string }> = {
     error: 'Internal Server Error',
     message: 'Erro interno do servidor.',
   },
+  502: {
+    error: 'Bad Gateway',
+    message: 'Serviço externo indisponível.',
+  },
 };
 
 const FALLBACK = { error: 'Error', message: 'Não foi possível concluir a requisição.' };

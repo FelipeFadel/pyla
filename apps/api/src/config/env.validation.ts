@@ -1,4 +1,9 @@
-const REQUIRED_VARIABLES = ['DATABASE_URL', 'JWT_SECRET', 'WEB_ORIGIN'] as const;
+const REQUIRED_VARIABLES = [
+  'DATABASE_URL',
+  'JWT_SECRET',
+  'WEB_ORIGIN',
+  'MP_ACCESS_TOKEN',
+] as const;
 
 // Usado em ConfigModule.forRoot({ validate }). Vazio vale como ausente.
 export function validateEnv(

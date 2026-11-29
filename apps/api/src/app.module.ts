@@ -7,6 +7,7 @@ import { CategoriesModule } from './categories/categories.module.js';
 import { PlansModule } from './plans/plans.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { PurchasesModule } from './purchases/purchases.module.js';
+import { SubscriptionsModule } from './subscriptions/subscriptions.module.js';
 import { GLOBAL_PROVIDERS } from './common/global-providers.js';
 import { validateEnv } from './config/env.validation.js';
 
@@ -18,6 +19,7 @@ import { validateEnv } from './config/env.validation.js';
     CategoriesModule,
     PurchasesModule,
     ProductsModule,
+    SubscriptionsModule,
   ],
   controllers: [AppController],
   providers: [AppService, ...GLOBAL_PROVIDERS],

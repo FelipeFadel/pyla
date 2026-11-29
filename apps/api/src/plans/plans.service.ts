@@ -68,6 +68,15 @@ export class PlansService {
     return plans.map((plan) => this.toDto(plan));
   }
 
+  // Regra "plano ativo" em um só lugar: outros módulos usam este método.
+  async findActiveById(id: string) {
+    const plan = await this.repository.findActiveById(id);
+    if (!plan) {
+      throw new NotFoundException({ message: PLAN_NOT_FOUND_MESSAGE });
+    }
+    return plan;
+  }
+
   async findAvailable() {
     const plans = await this.repository.findAllActive();
     return plans.map((plan) => ({

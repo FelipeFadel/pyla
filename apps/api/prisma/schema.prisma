@@ -15,41 +15,94 @@ enum Role {
 }
 
 model User {
-  id           String        @id @default(uuid())
-  email        String        @unique
-  passwordHash String
-  tokenVersion Int           @default(0)
-  role         Role          @default(CUSTOMER)
-  createdAt    DateTime      @default(now())
-  subscription Subscription?
-  stores       Store[]
-  products     Product[]
-  purchases    Purchase[]
-  categories   Category[]
+  id                 String              @id @default(uuid())
+  email              String              @unique
+  passwordHash       String
+  tokenVersion       Int                 @default(0)
+  role               Role                @default(CUSTOMER)
+  createdAt          DateTime            @default(now())
+  subscription       Subscription?
+  subscriptionOrders SubscriptionOrder[]
+  stores             Store[]
+  products           Product[]
+  purchases          Purchase[]
+  categories         Category[]
 }
 
 model Plan {
-  id            String         @id @default(uuid())
-  name          String
+  id                 String              @id @default(uuid())
+  name               String
   // Nome sem espaços nas pontas e em minúsculas: a unicidade (CA4, CA5) vive aqui.
-  nameKey       String         @unique
-  priceCents    Int
-  active        Boolean        @default(true)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  subscriptions Subscription[]
+  nameKey            String              @unique
+  priceCents         Int
+  active             Boolean             @default(true)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  subscriptions      Subscription[]
+  subscriptionOrders SubscriptionOrder[]
 }
 
-// TODO #7: modelo mínimo; a assinatura completa (status, período) vem com a US06.
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  EXPIRED
+}
+
+// Premium é derivado daqui (status + período), nunca armazenado (architecture.md §5.1).
 model Subscription {
-  id         String   @id @default(uuid())
-  userId     String   @unique
-  user       User     @relation(fields: [userId], references: [id])
-  planId     String
-  plan       Plan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+  id                String             @id @default(uuid())
+  userId            String             @unique
+  user              User               @relation(fields: [userId], references: [id])
+  planId            String
+  plan              Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
   // Preço contratado, em centavos: não muda quando o plano muda (CA6).
-  priceCents Int
-  createdAt  DateTime @default(now())
+  priceCents        Int
+  status            SubscriptionStatus @default(ACTIVE)
+  // Sem período, a pessoa não é premium.
+  currentPeriodEnd  DateTime?
+  cancelAtPeriodEnd Boolean            @default(false)
+  createdAt         DateTime           @default(now())
+}
+
+enum SubscriptionOrderStatus {
+  PENDING
+  PAID
+  REFUSED
+  EXPIRED
+}
+
+model SubscriptionOrder {
+  id          String                  @id @default(uuid())
+  userId      String
+  user        User                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  planId      String
+  plan        Plan                    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  // Preço do plano no momento do pedido, em centavos: é o valor cobrado.
+  priceCents  Int
+  status      SubscriptionOrderStatus @default(PENDING)
+  // Criação + 24h, calculado pelo Clock.
+  expiresAt   DateTime
+  createdAt   DateTime                @default(now())
+  // Trava otimista de pagamento em andamento: serializa dois pagamentos
+  // simultâneos do mesmo pedido sem segurar transação durante a chamada HTTP
+  // ao gateway. Expira sozinha (janela no repository) se o processo morrer.
+  payingSince DateTime?
+  payments    Payment[]
+
+  // Consulta do pedido pendente por usuário (RN17).
+  @@index([userId, status])
+}
+
+model Payment {
+  id               String            @id @default(uuid())
+  orderId          String
+  order            SubscriptionOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  gatewayPaymentId String            @unique
+  // Texto do gateway: approved, in_process, rejected…
+  status           String
+  statusDetail     String?
+  amountCents      Int
+  createdAt        DateTime          @default(now())
 }
 
 enum PurchaseStatus {

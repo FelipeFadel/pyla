@@ -20,39 +20,41 @@
 ## Jornada 1 — Assinar o premium e ter o pagamento confirmado
 
 **Story:** US06 (assinar o premium) + US07 (confirmação assíncrona via webhook)
-**Critérios que ela marca:** sai do site e volta · depende do tempo · depende de outra pessoa (o gateway) · pode ser abandonada — **os quatro**. É por isso que o pagamento recorrente é o exemplo canônico da disciplina.
+**Critérios que ela marca:** depende do tempo · depende de outra pessoa (o gateway) · pode ser abandonada. Com o Checkout Transparente a pessoa **não sai do Pyla**: o formulário de cartão fica dentro da tela de assinatura.
 
 ```mermaid
 flowchart TD
-    A(["Usuário gratuito quer o premium"]) --> B{"Já tem assinatura ativa?"}
-    B -->|"sim"| B1["Pyla informa: 'assinatura já ativa'<br/>não cria segundo pedido"]
-    B -->|"não"| C["«pessoa» confirma que quer assinar"]
-    C --> D["Pyla cria Pedido de assinatura<br/>estado PENDENTE"]
-    D --> E(["Checkout do Mercado Pago<br/>fora do site (sandbox)"])
-    E --> F{"O que a pessoa faz no gateway?"}
-    F -->|"paga"| G["Volta para /assinatura/retorno<br/>«pessoa» vê 'processando pagamento'"]
-    F -->|"pagamento recusado"| H["Volta ao Pyla · Pedido RECUSADO<br/>«pessoa» continua gratuita, pode tentar de novo"]
-    F -->|"fecha a aba no checkout"| X1[["Some no checkout — o Pedido<br/>fica PENDENTE. Por quanto tempo?"]]
-    G --> I{"O webhook de confirmação chegou<br/>e tem assinatura válida?"}
-    I -->|"sim, pagamento aprovado"| J(["Pedido PAGO · assinatura ATIVA<br/>«pessoa» é premium — mesmo com o app fechado"])
-    I -->|"ainda não chegou"| K["«pessoa» segue vendo 'processando'<br/>continua gratuita, acompanha na tela de assinatura"]
-    G --> M[["«pessoa» fecha o app aqui,<br/>antes de qualquer confirmação. O que ela vê ao voltar?"]]
-    K --> L[["E se o webhook NUNCA chegar?<br/>a pessoa fica 'processando' para sempre?"]]
+    A(["Usuário gratuito abre a tela de assinatura"]) --> B{"Já tem assinatura ativa?"}
+    B -->|"sim"| B1["Pyla informa: 'assinatura já ativa'<br/>não cria pedido"]
+    B -->|"não"| C["«pessoa» escolhe o plano"]
+    C --> D["Pyla cria o Pedido de assinatura PENDENTE<br/>ou devolve o pendente que já existe, sem segundo pedido"]
+    D --> E["Formulário de cartão dentro do Pyla"]
+    E --> F{"O que a pessoa faz?"}
+    F -->|"fecha a aba com o formulário aberto"| X1[["Some no formulário — o Pedido<br/>fica PENDENTE. Por quanto tempo?"]]
+    F -->|"paga"| G{"O que o gateway decide?"}
+    G -->|"recusado"| H["Pedido RECUSADO<br/>«pessoa» continua gratuita, pode tentar de novo (pedido novo)"]
+    G -->|"aprovado ou em análise"| I["Pedido continua PENDENTE<br/>tela mostra 'Processando pagamento'"]
+    G -->|"gateway fora do ar (502)"| J["Pedido segue PENDENTE, sem pagamento gravado<br/>«pessoa» tenta de novo"]
+    I --> M[["«pessoa» fecha o app aqui,<br/>depois de pagar. O que ela vê ao voltar?"]]
+    I --> K{"O webhook ou a reconciliação confirmou<br/>o pagamento? (US07)"}
+    K -->|"sim, pagamento aprovado"| N(["Pedido PAGO · assinatura ATIVA<br/>«pessoa» é premium — mesmo com o app fechado"])
+    K -->|"ainda não"| O["«pessoa» segue vendo 'processando'<br/>continua gratuita"]
+    O --> L[["E se a confirmação NUNCA chegar?<br/>a pessoa fica 'processando' para sempre?"]]
 
     style X1 fill:#ffe0e0,stroke:#c62828
     style M fill:#ffe0e0,stroke:#c62828
     style L fill:#ffe0e0,stroke:#c62828
 ```
 
-**O que decidimos sobre o nó vermelho X1 — a pessoa fecha o checkout do Mercado Pago sem pagar:**
+**O que decidimos sobre o nó vermelho X1 — a pessoa fecha a aba com o formulário de cartão aberto:**
 
-Quando a pessoa fecha o checkout do Mercado Pago sem pagar, o Pedido de assinatura fica no estado PENDENTE, e ela continua como usuária gratuita — nenhum acesso premium é liberado. Esse pedido pendente não é eterno: ele tem validade de 24 horas. Enquanto está válido, se a pessoa volta ao Pyla, a tela de assinatura mostra "você tem um pagamento aguardando" e oferece retomar o mesmo checkout ou cancelar — o Pyla não cria um segundo pedido. Passadas as 24 horas sem confirmação, o pedido vira EXPIRADO sozinho e a tela volta a mostrar a oferta do premium do zero.
+O Pedido de assinatura fica PENDENTE e ela continua como usuária gratuita — nenhum acesso premium é liberado. O pedido tem validade de 24 horas. Se ela volta ao Pyla e pede a assinatura de novo dentro desse prazo, recebe o mesmo pedido, e o Pyla não cria um segundo. A tela de "pagamento aguardando" com o prazo, o cancelamento do pedido e a expiração automática após 24h são da #37.
 
-**O que decidimos sobre o nó vermelho M — a pessoa fecha o app antes de qualquer confirmação:**
+**O que decidimos sobre o nó vermelho M — a pessoa fecha o app depois de pagar:**
 
-A ativação do premium depende só da confirmação do gateway — pelo webhook ou pela reconciliação ativa (RN16, US07) —, então a pessoa não precisa estar com o app aberto para virar premium. Se ela fecha o Pyla logo depois de pagar e reabre mais tarde, a tela de assinatura mostra o estado real daquele momento: se o webhook já confirmou o pagamento, ela já aparece como premium, sem refazer nada; se a confirmação ainda não chegou, ela vê "processando pagamento" e o pedido pendente com seu prazo. Em nenhum caso o Pyla exige uma ação dela para completar a ativação.
+O pedido segue PENDENTE até a confirmação do gateway. Se ela voltar e tentar pagar de novo, o Pyla recusa com 409, para não cobrar duas vezes. A ativação do premium depende só da confirmação do gateway (RN16, US07) e não exige que o app esteja aberto; ela vem da #8.
 
-**O nó vermelho L — o webhook de confirmação nunca chega — não foi decidido nesta rodada.** Está em Dúvidas em aberto: o `/utf-architecture` precisa dizer se o Pyla consulta o gateway ativamente para reconciliar pedidos pendentes, ou se depende só do webhook (e nesse caso o pedido apenas expira em 24h, com o risco de alguém ter pago de verdade e a assinatura não ativar).
+**O nó vermelho L — a confirmação nunca chega:** já foi resolvido na `architecture.md` §5.4: o Pyla faz reconciliação ativa dos pedidos pendentes, e não depende só do webhook. A implementação é da #8.
 
 ---
 
