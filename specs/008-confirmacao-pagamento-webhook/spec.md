@@ -1,6 +1,6 @@
 ---
 issue: 8
-status: rascunho
+status: aprovada
 ---
 
 # US07 — Confirmação assíncrona do pagamento via webhook
@@ -57,12 +57,12 @@ Os nós vermelhos da Jornada 1 do `docs/user-flows.md` que dependem desta Issue:
 
 ## Assume que
 
-| Premissa | Issue que fecha |
-| --- | --- |
-| Se o webhook não chegar, nada recupera o pagamento: o pedido fica "pendente" e a pessoa continua gratuita mesmo tendo pago. A consulta ativa do gateway não existe. | Reconciliação ativa (Issue a abrir) |
-| Pedido que expirou depois das 24h não vira "expirado" no banco, e um pagamento aprovado depois do prazo ativa a assinatura mesmo assim. | #37 |
-| Um pagamento aprovado vale um período (1 mês). Não há renovação nem nova cobrança. | #38 |
-| Pagamento aprovado que chega para um pedido já "recusado" ou "expirado" não ativa nada e fica só registrado. O dinheiro cobrado nesse caso só volta por estorno feito à mão. | Issue de manutenção (a abrir) |
+| Premissa                                                                                                                                                                     | Issue que fecha                     |
+|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------|
+| Se o webhook não chegar, nada recupera o pagamento: o pedido fica "pendente" e a pessoa continua gratuita mesmo tendo pago. A consulta ativa do gateway não existe.          | Reconciliação ativa (Issue a abrir) |
+| Pedido que expirou depois das 24h não vira "expirado" no banco, e um pagamento aprovado depois do prazo ativa a assinatura mesmo assim.                                      | #37                                 |
+| Um pagamento aprovado vale um período (1 mês). Não há renovação nem nova cobrança.                                                                                           | #38                                 |
+| Pagamento aprovado que chega para um pedido já "recusado" ou "expirado" não ativa nada e fica só registrado. O dinheiro cobrado nesse caso só volta por estorno feito à mão. | Issue de manutenção (a abrir)       |
 
 ## Depende de
 
@@ -70,6 +70,6 @@ Os nós vermelhos da Jornada 1 do `docs/user-flows.md` que dependem desta Issue:
 
 ## Dúvidas em aberto
 
-| # | Dúvida | Quem responde |
-| --- | --- | --- |
-| 1 | Qual é o número da Issue da reconciliação ativa, para o `// TODO #<issue>` da premissa 1? A Issue precisa ser aberta antes da aprovação da spec. | Você |
+| # | Dúvida                                                                                                                                           | Quem responde |
+|---|--------------------------------------------------------------------------------------------------------------------------------------------------|---------------|
+| 1 | Qual é o número da Issue da reconciliação ativa, para o `// TODO #<issue>` da premissa 1? A Issue precisa ser aberta antes da aprovação da spec. | Você          |
