@@ -42,8 +42,25 @@ export class SubscriptionsRepository {
     return this.prisma.payment.count({ where: { orderId } });
   }
 
-  createPayment(data: NewPaymentData) {
-    return this.prisma.payment.create({ data });
+  // Grava o pagamento e, se o gateway recusou, passa o pedido de PENDING para
+  // REFUSED, na mesma transação. A atualização é condicional ao status atual:
+  // pedido em estado final não volta. Devolve o status do pedido após a gravação.
+  async recordPayment(
+    data: NewPaymentData,
+  ): Promise<SubscriptionOrderStatus> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.payment.create({ data });
+      if (data.status === 'rejected') {
+        await tx.subscriptionOrder.updateMany({
+          where: { id: data.orderId, status: SubscriptionOrderStatus.PENDING },
+          data: { status: SubscriptionOrderStatus.REFUSED },
+        });
+      }
+      const order = await tx.subscriptionOrder.findUniqueOrThrow({
+        where: { id: data.orderId },
+      });
+      return order.status;
+    });
   }
 
   // Verifica assinatura vigente e pedido pendente e cria o pedido, tudo numa

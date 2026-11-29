@@ -72,7 +72,7 @@
   - Teste primeiro: e2e de `POST /subscription-orders/:id/payments` com o gateway falso respondendo `approved` e depois `in_process`. Responde 201 com `orderStatus: PENDING`. Um `Payment` fica gravado com o `gatewayPaymentId` e `amountCents` igual ao `priceCents` do pedido. O gateway falso recebeu o valor do pedido. Um corpo com `amount` é recusado com 400. A `Subscription` não é criada nem alterada. Falha porque a rota não existe.
   - Arquivos previstos: `apps/api/src/subscriptions/` (controller, service, repository, `dto/pay-order.dto.ts`), `apps/api/test/subscription-orders-pay.e2e-spec.ts`
 
-- [ ] **Tarefa 6 — Recusa do gateway marca o pedido como recusado**
+- [x] **Tarefa 6 — Recusa do gateway marca o pedido como recusado**
   - Cobre: CA4 (API)
   - Teste primeiro: e2e com o gateway falso respondendo `rejected`. Responde 201 com `orderStatus: REFUSED` e `paymentStatus: rejected`. O `Payment` fica gravado. Um novo `POST /subscription-orders` depois disso cria um pedido novo (201). Falha porque a Tarefa 5 deixa todo pedido pendente.
   - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.service.ts`, `apps/api/test/subscription-orders-refused.e2e-spec.ts`

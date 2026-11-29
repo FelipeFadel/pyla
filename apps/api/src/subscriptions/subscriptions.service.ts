@@ -70,18 +70,19 @@ export class SubscriptionsService {
       description: PAYMENT_DESCRIPTION,
       idempotencyKey: `${order.id}:${attempt}`,
     });
-    await this.repository.createPayment({
+    // Recusado: o pedido vira REFUSED junto com a gravação do pagamento.
+    // Aprovado ou em análise: o pedido segue PENDING. Quem concede premium é
+    // a confirmação assíncrona do gateway (#8), não esta resposta.
+    const orderStatus = await this.repository.recordPayment({
       orderId: order.id,
       gatewayPaymentId: result.gatewayPaymentId,
       status: result.status,
       statusDetail: result.statusDetail,
       amountCents: order.priceCents,
     });
-    // Aprovado ou em análise: o pedido segue PENDING. Quem concede premium é
-    // a confirmação assíncrona do gateway (#8), não esta resposta.
     return {
       orderId: order.id,
-      orderStatus: order.status,
+      orderStatus,
       paymentStatus: result.status,
     };
   }
