@@ -41,7 +41,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — Criar o schema do pedido e do pagamento, com a regra de premium**
+- [x] **Tarefa 1 — Criar o schema do pedido e do pagamento, com a regra de premium**
   - Cobre: base para CA2, CA3 e CA7 (passo técnico)
   - Teste primeiro: teste unitário de `isPremium`. É verdadeiro com `ACTIVE` e período no futuro, e com `CANCELED` e período no futuro. É falso com período vencido, com período nulo e com `EXPIRED`. Falha porque a função e os campos não existem.
   - Arquivos previstos: `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/<data>_add_subscription_order_and_payment/`, `apps/api/src/subscriptions/premium.ts`, `apps/api/src/subscriptions/premium.spec.ts`
