@@ -42,6 +42,8 @@ export class WebhooksService {
 
   // A assinatura é conferida antes de qualquer leitura de estado ou consulta
   // ao gateway. O evento é gravado em todos os casos (RN18).
+  // TODO #40: sem reconciliação ativa. Se o webhook não chegar, o pedido fica
+  // PENDING e a pessoa segue gratuita, mesmo tendo pago.
   async handle(req: WebhookRequest): Promise<void> {
     const dataId = text(req.query['data.id']);
     const type = text(req.query.type) ?? 'unknown';
@@ -117,6 +119,8 @@ export class WebhooksService {
         // pedido vencido não vira EXPIRED no banco.
         // TODO #38: um pagamento vale um período (1 mês), sem renovação
         // automática.
+        // TODO #41: aprovado em pedido REFUSED ou EXPIRED não ativa nada, só
+        // fica registrado; o estorno do valor cobrado é feito à mão.
         return this.repository.applyApprovedPayment({
           ...data,
           periodEnd: addCalendarMonth(this.clock.now(), 1),
