@@ -181,7 +181,7 @@
   `Payment` é gravado. Pagamento recusado marca o pedido REFUSED.
 - **Ninguém vira premium sem a confirmação assíncrona:** pagamento aprovado ou
   em análise deixa o pedido PENDING. A ativação é do webhook (US07). A
-  reconciliação ativa (§5.4) ainda não foi implementada.
+  reconciliação ativa (§5.4, #40) ainda não foi implementada.
 - **Quem decide o status é o servidor**, pelo que o gateway diz a ele: a
   resposta da cobrança só pode recusar o pedido; quem marca PAID é o webhook.
   O navegador não decide nada, porque está fora do controle do Pyla: a tela
@@ -559,7 +559,7 @@ pedido para apontar (RN18).
 - Estorno ou contestação de um pagamento aprovado: o pedido segue `PAID`, a
   assinatura vira `CANCELED` e o acesso vale até o fim do período (RN19).
 - A expiração por job (`PENDING → EXPIRED`) ainda não existe (#37).
-- **Reconciliação ativa** (decidida, ainda não implementada): um job de `@nestjs/schedule` consulta o gateway
+- **Reconciliação ativa** (decidida, ainda não implementada, #40): um job de `@nestjs/schedule` consulta o gateway
   sobre os pedidos `PENDING` dentro do prazo. Se o pagamento consta como
   aprovado, aplica o mesmo efeito do webhook, com a mesma idempotência.
 - A RN16 do PRD foi emendada para permitir a ativação pela reconciliação
@@ -609,7 +609,7 @@ pedido para apontar (RN18).
 | 3 | ~~Confirmar que o Prisma 7 suporta o PostgreSQL 18~~ — **resolvida**: a primeira migration real (`20261103000000_criar_user`, US01) foi aplicada e os e2e rodam contra o banco | Primeira Issue com banco |
 | 4 | ~~Conferir o lint do template `react-ts` e adicionar o script `test` no web~~ — **resolvida**: o template traz oxlint; o setup adicionou `test` (Vitest + jsdom) | `/utf-setup` |
 | 5 | Conferir as condições atuais do plano gratuito do Render e da Vercel e o build nativo do `bcrypt` no Render | Primeiro deploy |
-| 6 | Reconciliação ativa (job e endpoint do Mercado Pago para a consulta), fora do escopo da #8 | Issue a abrir |
+| 6 | Reconciliação ativa (job e endpoint do Mercado Pago para a consulta), fora do escopo da #8 | #40 |
 
 ---
 
