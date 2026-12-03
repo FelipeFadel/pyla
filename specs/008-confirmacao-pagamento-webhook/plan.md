@@ -88,5 +88,10 @@
   - Teste primeiro: teste unitário da verificação. Um `ts` em segundos dentro da tolerância é aceito, e um em segundos com mais de 5 minutos é recusado. O `ts` em milissegundos continua valendo. Falha porque hoje o `ts` em segundos é sempre recusado. A conversão vale só para a conta da tolerância: o manifesto do HMAC usa o `ts` como veio. Mais um e2e de `POST /webhooks/mercadopago` com `ts` em segundos, que responde 200.
   - Arquivos previstos: `apps/api/src/subscriptions/webhook-signature.ts`, `webhook-signature.spec.ts`, `apps/api/test/webhooks-signature.e2e-spec.ts`
 
+- [ ] **Tarefa 12 — Rastro das premissas #40 e #41**
+  - Cobre: seção "Assume que" da spec, premissas 1 (reconciliação ativa, #40) e 4 (pagamento aprovado em pedido recusado ou expirado, #41) (passo técnico)
+  - Teste primeiro: não há teste novo, porque são só dois comentários e o comportamento não muda. A prova é que os testes unitários e o lint continuam passando e que o diff não tem linha de código alterada.
+  - Arquivos previstos: `apps/api/src/subscriptions/webhooks.service.ts` (`// TODO #40` e `// TODO #41`, cada um onde a premissa vale)
+
 ## Critérios sem tarefa
 
