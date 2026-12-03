@@ -82,5 +82,11 @@
   - Teste primeiro: teste de página com o Brick mockado. A Public Key vem de `GET /payment-config`, e o Brick é iniciado com ela. O Brick recebe `initialization.payer.email` com o e-mail do usuário logado. O envio do pagamento não leva `payer.email`. Nenhum arquivo de `apps/web/src` menciona `VITE_MP_PUBLIC_KEY`, `MP_ACCESS_TOKEN` nem `MP_WEBHOOK_SECRET`. Falha porque a chave ainda vem da variável do front.
   - Arquivos previstos: `apps/web/src/features/subscription/` (`api/`, `components/CardForm.tsx`), `apps/web/.env.example`, os testes da página
 
+- [ ] **Tarefa 11 — O `ts` da assinatura em segundos**
+  - Cobre: CA2 (a tolerância de 5 minutos) e destrava o CA1 com o gateway de verdade
+  - Contexto: o Mercado Pago em sandbox envia `ts` em segundos (10 dígitos). A verificação o lia como milissegundos e recusava com 401 toda notificação real. A documentação mostra os dois formatos.
+  - Teste primeiro: teste unitário da verificação. Um `ts` em segundos dentro da tolerância é aceito, e um em segundos com mais de 5 minutos é recusado. O `ts` em milissegundos continua valendo. Falha porque hoje o `ts` em segundos é sempre recusado. A conversão vale só para a conta da tolerância: o manifesto do HMAC usa o `ts` como veio. Mais um e2e de `POST /webhooks/mercadopago` com `ts` em segundos, que responde 200.
+  - Arquivos previstos: `apps/api/src/subscriptions/webhook-signature.ts`, `webhook-signature.spec.ts`, `apps/api/test/webhooks-signature.e2e-spec.ts`
+
 ## Critérios sem tarefa
 
