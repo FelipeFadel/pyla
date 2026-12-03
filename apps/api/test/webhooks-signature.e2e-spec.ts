@@ -135,6 +135,17 @@ describe('POST /webhooks/mercadopago: assinatura (e2e)', () => {
     expect(JSON.stringify(event.payload)).not.toContain(secret);
   });
 
+  it('com ts em segundos, como o sandbox envia: 200', async () => {
+    await enviar('merchant_order', assinar('123', now.getTime() / 1000)).expect(
+      200,
+    );
+
+    expect(await eventoUnico()).toMatchObject({
+      signatureValid: true,
+      outcome: 'IGNORED',
+    });
+  });
+
   it('a rota responde sem sessão, e uma rota autenticada segue fechada', async () => {
     await enviar('merchant_order', assinar('123', now.getTime())).expect(200);
 

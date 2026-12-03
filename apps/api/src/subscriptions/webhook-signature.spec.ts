@@ -77,6 +77,23 @@ describe('verifyWebhookSignature', () => {
     expect(verify({ signatureHeader: sig })).toBe(true);
   });
 
+  // O Mercado Pago em sandbox manda o ts em segundos; o manifesto usa o ts
+  // como veio.
+  const signedAt = (value: number) =>
+    header(value, sign(buildManifest('123', REQUEST_ID, value)));
+  const seconds = NOW.getTime() / 1000;
+
+  it('aceita ts em segundos dentro dos 5 minutos', () => {
+    expect(verify({ signatureHeader: signedAt(seconds) })).toBe(true);
+    expect(verify({ signatureHeader: signedAt(seconds - 5 * 60) })).toBe(true);
+  });
+
+  it('recusa ts em segundos com mais de 5 minutos de diferença', () => {
+    expect(verify({ signatureHeader: signedAt(seconds - 5 * 60 - 1) })).toBe(
+      false,
+    );
+  });
+
   it('recusa v1 de tamanho errado sem lançar erro', () => {
     expect(() => verify({ signatureHeader: header(ts, 'abc') })).not.toThrow();
     expect(verify({ signatureHeader: header(ts, 'abc') })).toBe(false);
