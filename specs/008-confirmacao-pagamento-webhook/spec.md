@@ -48,7 +48,7 @@ O texto é o da US07 do `docs/prd.md`. Esta Issue entrega o webhook e o que a pe
 
 Os nós vermelhos da Jornada 1 do `docs/user-flows.md` que dependem desta Issue:
 
-- **M, fecha o app depois de pagar:** o webhook chega com o app fechado, o pedido passa a "pago" e a assinatura a "ativa" (CA1). Ao voltar, a tela já mostra o Premium ativo e a pessoa não consegue assinar de novo (409 da #7).
+- **M, fecha o app depois de pagar:** o webhook chega com o app fechado, o pedido passa a "pago" e a assinatura a "ativa" (CA1). Ao voltar, a pessoa não consegue assinar de novo: ao tocar em Assinar, vê "Já ativo" (409 da #7).
 - **L, o webhook nunca chega** (túnel caído, rede, entrega falha): com a reconciliação fora desta Issue, o pedido fica "pendente" e a pessoa continua gratuita, mesmo tendo pago. É a premissa mais séria desta entrega, registrada abaixo. O que esta Issue garante é o lado do Pyla: se a entrega falha porque o gateway da consulta está fora do ar, o Pyla responde 5xx e o Mercado Pago reenvia (CA9).
 - **O mesmo aviso duas vezes, ou chega atrasado:** a resposta da cobrança e o webhook falam do mesmo pagamento, e o gateway reenvia quando não recebe 2xx rápido. Tratados em CA3 e CA6.
 - **A rede cai no meio do processamento:** o pagamento e o pedido mudam juntos ou não mudam (uma transação), então o reenvio do aviso encontra o estado anterior e refaz o efeito uma vez só.
