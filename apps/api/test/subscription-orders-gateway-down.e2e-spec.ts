@@ -75,7 +75,6 @@ describe('POST /subscription-orders/:id/payments, gateway fora do ar (e2e)', () 
     paymentMethodId: 'visa',
     issuerId: '25',
     payer: {
-      email: 'comprador@x.com',
       identification: { type: 'CPF', number: '12345678909' },
     },
   };

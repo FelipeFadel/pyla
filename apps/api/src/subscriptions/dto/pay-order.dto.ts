@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  IsEmail,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -20,11 +19,8 @@ export class PayerIdentificationDto {
   number: string;
 }
 
+// Sem e-mail: o servidor usa o da conta logada.
 export class PayerDto {
-  @ApiProperty({ example: 'comprador@exemplo.com' })
-  @IsEmail({}, { message: 'O e-mail do pagador é inválido.' })
-  email: string;
-
   @ApiProperty({ type: PayerIdentificationDto })
   @ValidateNested()
   @Type(() => PayerIdentificationDto)

@@ -5,12 +5,17 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Clock } from '../common/clock.js';
 import { SubscriptionOrderStatus } from '../generated/prisma/enums.js';
 import { PlansService } from '../plans/plans.service.js';
+import { UsersService } from '../users/users.service.js';
 import type { CreateSubscriptionOrderDto } from './dto/create-subscription-order.dto.js';
 import type { PayOrderDto } from './dto/pay-order.dto.js';
-import { GatewayUnavailableError, PaymentGateway } from './gateway/payment-gateway.js';
+import {
+  GatewayUnavailableError,
+  PaymentGateway,
+} from './gateway/payment-gateway.js';
 import { SubscriptionsRepository } from './subscriptions.repository.js';
 
 const ORDER_TTL_MS = 24 * 60 * 60 * 1000;
@@ -18,6 +23,24 @@ const PAYMENT_DESCRIPTION = 'Assinatura Pyla Premium';
 const PAYMENT_EXISTS_RESPONSE = {
   message: 'Já existe um pagamento em andamento ou aprovado para este pedido.',
 };
+
+function toOrderResponse(order: {
+  id: string;
+  planId: string;
+  priceCents: number;
+  status: SubscriptionOrderStatus;
+  expiresAt: Date;
+  createdAt: Date;
+}) {
+  return {
+    id: order.id,
+    planId: order.planId,
+    priceCents: order.priceCents,
+    status: order.status,
+    expiresAt: order.expiresAt,
+    createdAt: order.createdAt,
+  };
+}
 
 @Injectable()
 export class SubscriptionsService {
@@ -28,6 +51,8 @@ export class SubscriptionsService {
     private readonly plansService: PlansService,
     private readonly clock: Clock,
     private readonly gateway: PaymentGateway,
+    private readonly usersService: UsersService,
+    private readonly config: ConfigService,
   ) {}
 
   async createOrder(userId: string, dto: CreateSubscriptionOrderDto) {
@@ -50,15 +75,21 @@ export class SubscriptionsService {
     return {
       // created: true vira 201; false (pedido pendente já existente) vira 200.
       created: result.outcome === 'CREATED',
-      order: {
-        id: order.id,
-        planId: order.planId,
-        priceCents: order.priceCents,
-        status: order.status,
-        expiresAt: order.expiresAt,
-        createdAt: order.createdAt,
-      },
+      order: toOrderResponse(order),
     };
+  }
+
+  async getOrder(userId: string, orderId: string) {
+    const order = await this.repository.findOrderByIdAndUser(orderId, userId);
+    if (!order) {
+      throw new NotFoundException({ message: 'Pedido não encontrado.' });
+    }
+    return toOrderResponse(order);
+  }
+
+  // A Public Key é pública por natureza; só ela sai daqui.
+  getPaymentConfig() {
+    return { publicKey: this.config.getOrThrow<string>('PAGAMENTO_PUBLIC_KEY') };
   }
 
   // TODO #38: um pagamento aprovado vale um período, sem renovação automática.
@@ -81,6 +112,11 @@ export class SubscriptionsService {
     }
     if (await this.repository.hasBlockingPayment(order.id)) {
       throw new ConflictException(PAYMENT_EXISTS_RESPONSE);
+    }
+    // O e-mail do pagador é o da conta logada, nunca o do corpo da requisição.
+    const user = await this.usersService.findById(userId);
+    if (!user) {
+      throw new NotFoundException({ message: 'Usuário não encontrado.' });
     }
     if (!(await this.repository.acquirePayLock(order.id, now))) {
       throw new ConflictException({
@@ -114,7 +150,10 @@ export class SubscriptionsService {
           token: dto.token,
           paymentMethodId: dto.paymentMethodId,
           issuerId: dto.issuerId,
-          payer: dto.payer,
+          payer: {
+            email: user.email,
+            identification: dto.payer.identification,
+          },
           orderId: order.id,
           description: PAYMENT_DESCRIPTION,
           idempotencyKey: `${order.id}:${attempt}`,
@@ -137,7 +176,6 @@ export class SubscriptionsService {
       // Aprovado ou em análise: o pedido segue PENDING. Quem concede premium é
       // a confirmação assíncrona do gateway (#8), não esta resposta.
       // A gravação também libera a trava de pagamento.
-      // TODO #8: pagamento aprovado fica pendente até o webhook confirmar.
       const orderStatus = await this.repository.recordPayment({
         orderId: order.id,
         gatewayPaymentId: result.gatewayPaymentId,

@@ -29,7 +29,9 @@ jobs:
       DIRECT_URL: postgresql://app:app@localhost:5432/appdb?schema=public
       JWT_SECRET: segredo-so-para-o-ci
       WEB_ORIGIN: http://localhost:5173
-      MP_ACCESS_TOKEN: TEST-token-so-para-o-ci
+      PAGAMENTO_ACCESS_TOKEN: TEST-token-so-para-o-ci
+      PAGAMENTO_WEBHOOK_SECRET: segredo-do-webhook-so-para-o-ci
+      PAGAMENTO_PUBLIC_KEY: TEST-chave-publica-so-para-o-ci
 
     steps:
       - uses: actions/checkout@v7

@@ -52,7 +52,6 @@ describe('Recusa do gateway em POST /subscription-orders/:id/payments (e2e)', ()
     paymentMethodId: 'visa',
     issuerId: '25',
     payer: {
-      email: 'comprador@x.com',
       identification: { type: 'CPF', number: '12345678909' },
     },
   };

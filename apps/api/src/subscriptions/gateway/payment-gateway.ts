@@ -18,6 +18,25 @@ export interface CardPaymentResult {
   statusDetail?: string;
 }
 
+// Pagamento consultado no gateway. Valor em centavos, como no resto do sistema.
+export interface GatewayPayment {
+  gatewayPaymentId: string;
+  status: string;
+  statusDetail?: string;
+  amountCents: number;
+  externalReference?: string;
+  // Quando o gateway aprovou; ausente se ele não informar uma data válida.
+  approvedAt?: Date;
+}
+
+// Erro de domínio: o gateway não conhece o pagamento consultado (404).
+export class PaymentNotFoundError extends Error {
+  constructor(message = 'Pagamento não encontrado no gateway') {
+    super(message);
+    this.name = 'PaymentNotFoundError';
+  }
+}
+
 // Erro de domínio: gateway fora do ar, timeout ou resposta inesperada.
 // Não depende do HTTP do Nest; o service traduz para 502.
 export class GatewayUnavailableError extends Error {
@@ -32,4 +51,8 @@ export abstract class PaymentGateway {
   abstract createCardPayment(
     input: CardPaymentInput,
   ): Promise<CardPaymentResult>;
+
+  // Consulta o pagamento no gateway. Lança PaymentNotFoundError se ele não
+  // existe e GatewayUnavailableError se o gateway está fora ou lento.
+  abstract getPayment(gatewayPaymentId: string): Promise<GatewayPayment>;
 }

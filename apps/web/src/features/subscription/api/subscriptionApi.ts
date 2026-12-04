@@ -16,7 +16,7 @@ export interface SubscriptionOrder {
   createdAt: string
 }
 
-// Pagador como o Brick o entrega (campos opcionais no tipo do SDK).
+// Pagador como o Brick o entrega (campos opcionais no tipo do SDK). O e-mail é da conta, no servidor.
 interface Payer {
   email?: string
   identification?: { type?: string; number?: string }
@@ -36,6 +36,15 @@ export interface PaymentResult {
   paymentStatus: string
 }
 
+export interface PaymentConfig {
+  publicKey: string
+}
+
+// Public Key do Mercado Pago, entregue pela API a quem tem sessão.
+export function getPaymentConfig() {
+  return request<PaymentConfig>('/payment-config')
+}
+
 export function listAvailablePlans() {
   return request<AvailablePlan[]>('/plans/available')
 }
@@ -48,20 +57,26 @@ export function createOrder(planId: string) {
   })
 }
 
+// Estado atual do pedido, só do dono. O cliente HTTP já leva ao login em 401.
+export function getOrder(orderId: string) {
+  return request<SubscriptionOrder>(`/subscription-orders/${orderId}`)
+}
+
 export function isAlreadyActive(failure: unknown) {
   return failure instanceof ApiError && failure.status === 409
 }
 
-// Sem valor no corpo: o servidor cobra o preço gravado no pedido.
+// Sem valor e sem e-mail no corpo: o servidor cobra o preço do pedido e usa o e-mail da conta.
 export function payOrder(orderId: string, formData: CardFormData) {
   const { token, payment_method_id, issuer_id, payer } = formData
+  const { identification } = payer
   return request<PaymentResult>(`/subscription-orders/${orderId}/payments`, {
     method: 'POST',
     body: {
       token,
       paymentMethodId: payment_method_id,
       ...(issuer_id ? { issuerId: String(issuer_id) } : {}),
-      payer,
+      payer: { identification },
     },
   })
 }

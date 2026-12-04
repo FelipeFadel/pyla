@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { jsonResponse, stubFetch } from '../../auth/pages/testHelpers'
-import SubscriptionPage from './SubscriptionPage'
+import { renderSubscriptionPage } from './renderSubscriptionPage'
+import { stubSubscriptionFetch } from './stubSubscriptionFetch'
 
 // O Brick oficial é trocado por um falso: nenhum teste toca o Mercado Pago.
 vi.mock('@mercadopago/sdk-react', () => ({
@@ -49,14 +50,14 @@ function semFrasesProibidas() {
 describe('SubscriptionPage', () => {
   it('anuncia o carregamento', () => {
     stubFetch(plans(premium))
-    render(<SubscriptionPage />)
+    renderSubscriptionPage()
 
     expect(screen.getByRole('status')).toHaveTextContent('Carregando')
   })
 
   it('lista os planos com nome, preço e os quatro benefícios', async () => {
     const fetchMock = stubFetch(plans(premium, { id: 'p2', name: 'Anual', price: 99 }))
-    render(<SubscriptionPage />)
+    renderSubscriptionPage()
 
     expect(await screen.findByRole('heading', { name: 'Assinatura Premium' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Premium' })).toBeInTheDocument()
@@ -74,7 +75,7 @@ describe('SubscriptionPage', () => {
 
   it('mostra o estado vazio', async () => {
     stubFetch(plans())
-    render(<SubscriptionPage />)
+    renderSubscriptionPage()
 
     expect(await screen.findByText('Nenhum plano disponível no momento.')).toBeInTheDocument()
     semFrasesProibidas()
@@ -82,7 +83,7 @@ describe('SubscriptionPage', () => {
 
   it('mostra o erro ao carregar e permite tentar de novo', async () => {
     stubFetch(jsonResponse(500, { message: 'Erro interno.' }), plans(premium))
-    render(<SubscriptionPage />)
+    renderSubscriptionPage()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno.')
     await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
@@ -92,8 +93,8 @@ describe('SubscriptionPage', () => {
   })
 
   it('cria o pedido com o planId e mostra o formulário de cartão', async () => {
-    const fetchMock = stubFetch(plans(premium), jsonResponse(201, order()))
-    render(<SubscriptionPage />)
+    const fetchMock = stubSubscriptionFetch(plans(premium), jsonResponse(201, order()))
+    renderSubscriptionPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Assinar Premium' }))
 
@@ -107,8 +108,8 @@ describe('SubscriptionPage', () => {
   })
 
   it('mostra o formulário também quando o pedido pendente já existia (200)', async () => {
-    stubFetch(plans(premium), jsonResponse(200, order()))
-    render(<SubscriptionPage />)
+    stubSubscriptionFetch(plans(premium), jsonResponse(200, order()))
+    renderSubscriptionPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Assinar Premium' }))
 
@@ -118,9 +119,9 @@ describe('SubscriptionPage', () => {
   it('desabilita o botão enquanto cria o pedido', async () => {
     let resolver!: (r: Response) => void
     const pendente = new Promise<Response>((r) => (resolver = r))
-    const fetchMock = stubFetch(plans(premium))
+    const fetchMock = stubSubscriptionFetch(plans(premium))
     fetchMock.mockReturnValueOnce(pendente)
-    render(<SubscriptionPage />)
+    renderSubscriptionPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Assinar Premium' }))
     expect(screen.getByRole('button', { name: 'Assinar Premium' })).toBeDisabled()
@@ -131,7 +132,7 @@ describe('SubscriptionPage', () => {
 
   it('avisa que a assinatura já está ativa (409), sem formulário', async () => {
     stubFetch(plans(premium), jsonResponse(409, { message: 'Sua assinatura já está ativa.' }))
-    render(<SubscriptionPage />)
+    renderSubscriptionPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Assinar Premium' }))
 
@@ -142,8 +143,12 @@ describe('SubscriptionPage', () => {
   })
 
   it('mostra erro genérico ao criar o pedido e permite tentar de novo', async () => {
-    stubFetch(plans(premium), jsonResponse(500, { message: 'Erro interno.' }), jsonResponse(201, order()))
-    render(<SubscriptionPage />)
+    stubSubscriptionFetch(
+      plans(premium),
+      jsonResponse(500, { message: 'Erro interno.' }),
+      jsonResponse(201, order()),
+    )
+    renderSubscriptionPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Assinar Premium' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno.')

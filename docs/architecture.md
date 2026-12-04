@@ -1,8 +1,8 @@
 # 🛠️ Architecture / Software Design Document
 
 **Projeto:** Pyla — controle de gastos de mercado com comparação colaborativa de preços
-**Versão:** 1.1.0 · gerado via `/utf-architecture`, ratificado no `/utf-setup`
-**Última atualização:** 2026-10-13
+**Versão:** 1.2.0 · gerado via `/utf-architecture`, ratificado no `/utf-setup`
+**Última atualização:** 2026-12-02
 
 > 🤖 **O `prd.md` responde _o quê_ o produto faz. Este responde _onde as coisas
 > moram e como se chamam_.** Detalhe de tela — rota, componente, contrato —
@@ -111,6 +111,9 @@
   `{ whitelist: true, forbidNonWhitelisted: true, transform: true }`.
 - Todo corpo, query e parâmetro de rota tem DTO em `<dominio>/dto/`.
 - Requisição malformada é recusada antes do service, sem efeito colateral.
+- **Exceção:** o webhook do gateway não tem DTO. Corpo e query ficam livres,
+  porque o gateway pode mandar campos a mais; quem garante a origem é o
+  `x-signature` (ver "Pagamento e webhook").
 
 **Autenticação e acesso (ID9)**
 - O login emite um JWT (`@nestjs/jwt`) num cookie `httpOnly`, `Secure` e
@@ -148,8 +151,8 @@
 - `ConfigModule` global valida no boot que as variáveis obrigatórias existem.
   Se faltar alguma, a API não sobe.
 - As variáveis são `DATABASE_URL` (pooled), `DIRECT_URL` (direta, só para o
-  CLI do Prisma), `JWT_SECRET`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` e
-  `WEB_ORIGIN`. Os nomes finais são confirmados no setup.
+  CLI do Prisma), `JWT_SECRET`, `PAGAMENTO_ACCESS_TOKEN`, `PAGAMENTO_PUBLIC_KEY`,
+  `PAGAMENTO_WEBHOOK_SECRET` e `WEB_ORIGIN`.
 - `.env` está no `.gitignore`. O repositório só tem `.env.example`, com nomes
   e sem valores.
 - Em produção, as variáveis vivem só no painel do Render; no CI, só nos
@@ -163,8 +166,11 @@
 - **Checkout Transparente** com a **API de Pagamentos** do Mercado Pago. O
   formulário de cartão é o Card Payment Brick (`@mercadopago/sdk-react`) dentro
   do Pyla: o cartão vira *token* no navegador, o front envia o token à API e o
-  servidor chama `POST /v1/payments`. Só a Public Key (`VITE_MP_PUBLIC_KEY`)
-  existe no front.
+  servidor chama `POST /v1/payments`. O número do cartão nunca passa pelo
+  Pyla. Só a Public Key chega ao front, entregue pela API (`GET
+  /payment-config`, rota autenticada); o front não tem variável com chave do
+  gateway. O e-mail do pagador é o da conta logada, nunca o do corpo da
+  requisição.
 - O **valor cobrado vem sempre do pedido** (`order.priceCents`), nunca do
   cliente.
 - A chamada ao gateway fica atrás da porta `PaymentGateway` (adaptador
@@ -177,15 +183,28 @@
 - Falha do gateway vira **502** em português; o pedido segue PENDING e nenhum
   `Payment` é gravado. Pagamento recusado marca o pedido REFUSED.
 - **Ninguém vira premium sem a confirmação assíncrona:** pagamento aprovado ou
-  em análise deixa o pedido PENDING. A ativação é do webhook e da reconciliação
-  (#8, US07).
+  em análise deixa o pedido PENDING. A ativação é do webhook (US07). A
+  reconciliação ativa (§5.4, #40) ainda não foi implementada.
+- **Quem decide o status é o servidor**, pelo que o gateway diz a ele: a
+  resposta da cobrança só pode recusar o pedido; quem marca PAID é o webhook.
+  O navegador não decide nada, porque está fora do controle do Pyla: a tela
+  só consulta o pedido e informa a pessoa.
 - O webhook é `@Public()` e valida o `x-signature` (HMAC-SHA256 sobre
-  `id:{data.id};request-id:{x-request-id};ts:{ts};` com `MP_WEBHOOK_SECRET`)
-  antes de qualquer leitura de estado.
+  `id:{data.id};request-id:{x-request-id};ts:{ts};` com `PAGAMENTO_WEBHOOK_SECRET`)
+  antes de qualquer leitura de estado. O `ts` chega em segundos no sandbox (a
+  documentação também mostra milissegundos): os dois são aceitos, com
+  tolerância de 5 minutos, e o manifesto usa o `ts` como veio. A comparação é
+  em tempo constante. Assinatura inválida responde 401.
+- A notificação não decide o status: o Pyla consulta o pagamento (`GET
+  /v1/payments/{id}`) e confere o pedido (`external_reference`) e o valor.
 - Todo evento recebido é gravado em `WebhookEvent`, inclusive os de assinatura
   inválida ou de pedido desconhecido.
-- **Idempotência (RN18):** `gatewayEventId` é único. Evento repetido é
-  registrado e não produz efeito.
+- **Idempotência (RN18), no recebimento:** `Payment.gatewayPaymentId` é único
+  no banco, e os efeitos (status do pedido e assinatura) só são aplicados
+  quando o pedido sai de PENDING, por um `updateMany` condicional dentro da
+  mesma `$transaction`. A mesma notícia, repetida ou simultânea, não tem
+  segundo efeito. `WebhookEvent` não tem unicidade: registra cada entrega.
+  Do lado da cobrança, a proteção é a chave de idempotência acima.
 - O endpoint responde 2xx para evento ignorado de forma segura. Ele nunca cai
   por pedido desconhecido.
 
@@ -289,6 +308,9 @@ web). Os e2e da api ficam em `apps/api/test/`.
 - Os hooks de estado do servidor (`useX`) vivem em `features/*/api`. Eles
   expõem `data`, `loading` e `error`, ignoram resposta de requisição já
   obsoleta (troca de tela, troca de filtro) e oferecem `refetch`.
+  **Exceção:** `useOrderStatus` é uma consulta periódica (a cada 3 s) que só
+  avisa o estado final do pedido; não expõe `data`, `loading`, `error` nem
+  `refetch`.
 - O estado de UI fica no componente (`useState`) e não se mistura com o estado
   do servidor.
 
@@ -320,7 +342,7 @@ web). Os e2e da api ficam em `apps/api/test/`.
 | Plano / Assinatura | `Subscription` | `id`, `userId` (1:1), `planId`, `priceCents`, `status` (ACTIVE/CANCELED/EXPIRED), `currentPeriodEnd?`, `cancelAtPeriodEnd`, `createdAt` |
 | Pedido de assinatura | `SubscriptionOrder` | `id`, `userId`, `planId`, `priceCents` (preço do plano no momento do pedido e valor cobrado), `status` (PENDING/PAID/REFUSED/EXPIRED), `expiresAt` (criação + 24h), `payingSince?` (trava de pagamento em andamento), `createdAt`; índice `[userId, status]` |
 | Pagamento | `Payment` | `id`, `orderId`, `gatewayPaymentId` (único), `status` (texto do gateway), `statusDetail?`, `amountCents`, `createdAt` |
-| Evento de webhook | `WebhookEvent` | `id`, `gatewayEventId` (único), `type`, `signatureValid`, `payload`, `receivedAt`, `outcome` |
+| Evento de webhook | `WebhookEvent` | `id`, `type`, `gatewayPaymentId?`, `signatureValid`, `payload`, `outcome`, `receivedAt` |
 | Categoria | `Category` | `id`, `name`, `ownerId?` (nulo = fixa do sistema), `archivedAt?` (ainda não existe no schema: entra com a US11) |
 | Loja | `Store` | `id`, `userId`, `name`, `normalizedName`, `latitude?`, `longitude?` (as coordenadas ainda não existem no schema: entram com a sugestão por localização) |
 | Produto | `Product` | `id`, `userId`, `name`, `normalizedName`, `categoryId` |
@@ -431,12 +453,12 @@ erDiagram
     }
     WebhookEvent {
         uuid id PK
-        string gatewayEventId UK
         string type
+        string gatewayPaymentId "opcional, sem unicidade"
         boolean signatureValid
         json payload
-        datetime receivedAt
         string outcome
+        datetime receivedAt
     }
     Category {
         uuid id PK
@@ -532,8 +554,18 @@ pedido para apontar (RN18).
 **Pedido de assinatura (US06/US07, Jornada 1):**
 - `PENDING → PAID` (webhook aprovado) · `PENDING → REFUSED` (recusa) ·
   `PENDING → EXPIRED` (job, quando passa de `expiresAt`, 24h).
-- Pedido em estado final não volta.
-- **Reconciliação ativa:** um job de `@nestjs/schedule` consulta o gateway
+- Pedido em estado final não volta. **Proibido:** `PAID`, `REFUSED` ou
+  `EXPIRED` voltarem a `PENDING`; um pedido `REFUSED` ou `EXPIRED` virar
+  `PAID`; um pedido `PAID` virar `REFUSED`. Aviso atrasado ou fora de ordem é
+  registrado como ignorado.
+- Pagamento em análise (`in_process`, `pending`) mantém o pedido `PENDING`.
+- **Pagamento (status do gateway):** `pending`/`in_process` → `approved`,
+  `rejected` ou `cancelled` → `refunded` ou `charged_back`. Só avança de
+  nível: nunca regride nem troca um resultado por outro do mesmo nível.
+- Estorno ou contestação de um pagamento aprovado: o pedido segue `PAID`, a
+  assinatura vira `CANCELED` e o acesso vale até o fim do período (RN19).
+- A expiração por job (`PENDING → EXPIRED`) ainda não existe (#37).
+- **Reconciliação ativa** (decidida, ainda não implementada, #40): um job de `@nestjs/schedule` consulta o gateway
   sobre os pedidos `PENDING` dentro do prazo. Se o pagamento consta como
   aprovado, aplica o mesmo efeito do webhook, com a mesma idempotência.
 - A RN16 do PRD foi emendada para permitir a ativação pela reconciliação
@@ -557,6 +589,7 @@ pedido para apontar (RN18).
 | Produtos | `products` | `JwtAuthGuard` global | `ProductsRepository` | US02 |
 | Compras (com lojas e itens) | `purchases` | `JwtAuthGuard` global | `PurchasesRepository` | US02 |
 | Assinatura (pedido e pagamento) | `subscriptions` | `JwtAuthGuard` global | `SubscriptionsRepository` | US06 |
+| Webhook do gateway | `subscriptions` | `@Public()` + assinatura `x-signature` | `SubscriptionsRepository` | US07 |
 
 ---
 
@@ -582,7 +615,7 @@ pedido para apontar (RN18).
 | 3 | ~~Confirmar que o Prisma 7 suporta o PostgreSQL 18~~ — **resolvida**: a primeira migration real (`20261103000000_criar_user`, US01) foi aplicada e os e2e rodam contra o banco | Primeira Issue com banco |
 | 4 | ~~Conferir o lint do template `react-ts` e adicionar o script `test` no web~~ — **resolvida**: o template traz oxlint; o setup adicionou `test` (Vitest + jsdom) | `/utf-setup` |
 | 5 | Conferir as condições atuais do plano gratuito do Render e da Vercel e o build nativo do `bcrypt` no Render | Primeiro deploy |
-| 6 | Endpoint do Mercado Pago para a consulta ativa de pagamento | Spec da US07 |
+| 6 | Reconciliação ativa (job e endpoint do Mercado Pago para a consulta), fora do escopo da #8 | #40 |
 
 ---
 
@@ -592,6 +625,7 @@ pedido para apontar (RN18).
 | :--- | :----- | :---------- |
 | 2026-10-10 | 1.0.0 | Versão inicial via `/utf-architecture` |
 | 2026-10-13 | 1.1.0 | Decisões do setup ratificadas (§3), Node 24 fixado (§2), pendências 2 e 4 resolvidas e 3 conferida na documentação (§7.1) |
+| 2026-12-02 | 1.2.0 | US07: webhook, máquina de estados, idempotência, Public Key pela API e `WebhookEvent` sem `gatewayEventId` |
 
 ---
 

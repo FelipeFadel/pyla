@@ -5,6 +5,7 @@
 | #2 | [002-criar-conta-e-autenticar](002-criar-conta-e-autenticar/spec.md) | implementada | US01 |
 | #3 | [003-registrar-compra](003-registrar-compra/spec.md) | implementada | US02 — núcleo da compra, só API (a US02 segue `Ready` no PRD até rascunho, base coletiva e localização) |
 | #30 | [030-gerenciar-planos](030-gerenciar-planos/spec.md) | implementada | US15 |
-| #7 | [007-assinar-premium](007-assinar-premium/spec.md) | implementada | US06 parte 1 — pedido e pagamento com cartão, só API e tela (a US06 segue `Ready` no PRD: faltam o prazo de 24h com cancelar e expirar (#37), a renovação (#38) e a ativação do premium (#8)) |
+| #7 | [007-assinar-premium](007-assinar-premium/spec.md) | implementada | US06 parte 1 — pedido e pagamento com cartão, só API e tela (a US06 segue `Ready` no PRD: faltam o prazo de 24h com cancelar e expirar (#37) e a renovação (#38); a ativação do premium veio com a #8) |
+| #8 | [008-confirmacao-pagamento-webhook](008-confirmacao-pagamento-webhook/spec.md) | implementada | US07 — webhook com assinatura verificada, ativação do premium e tela de confirmação (a US07 segue `Ready` no PRD: falta a reconciliação ativa) |
 
 Estados: `rascunho` · `aprovada` · `implementada` · `bloqueada`

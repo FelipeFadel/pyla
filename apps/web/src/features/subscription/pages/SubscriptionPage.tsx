@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useOutletContext } from 'react-router'
 import { ApiError } from '../../../shared/http'
 import {
   createOrder,
@@ -15,12 +16,18 @@ import { PaymentProcessing } from '../components/PaymentProcessing'
 import { PlanCard } from '../components/PlanCard'
 
 // Resultado do pagamento que tira o formulário da tela.
-type Outcome = { kind: 'processing' } | { kind: 'refused' } | { kind: 'invalid'; message: string }
+type Outcome =
+  | { kind: 'processing' }
+  | { kind: 'paid' }
+  | { kind: 'refused' }
+  | { kind: 'invalid'; message: string }
 
 const button =
   'rounded bg-primaria px-sm py-xs font-semibold text-superficie transition-colors hover:bg-primaria-forte disabled:cursor-not-allowed disabled:bg-desabilitado disabled:text-texto-suave'
 
 export default function SubscriptionPage() {
+  // A sessão vem do RequireSession pelo Outlet context; só o e-mail interessa aqui.
+  const { email } = useOutletContext<{ email: string }>()
   const { data: plans, error, loading, refetch } = useAvailablePlans()
   const [creating, setCreating] = useState(false)
   const [order, setOrder] = useState<SubscriptionOrder>()
@@ -71,7 +78,18 @@ export default function SubscriptionPage() {
   }
 
   function renderOrder(current: SubscriptionOrder) {
-    if (outcome?.kind === 'processing') return <PaymentProcessing />
+    if (outcome?.kind === 'processing')
+      return (
+        <PaymentProcessing
+          orderId={current.id}
+          onSettled={(status) => {
+            if (status === 'PAID') setOutcome({ kind: 'paid' })
+            else if (status === 'REFUSED') setOutcome({ kind: 'refused' })
+          }}
+        />
+      )
+    if (outcome?.kind === 'paid')
+      return <ActiveNotice title="Premium ativo" message="Pagamento confirmado. Sua assinatura está ativa." />
     if (outcome?.kind === 'refused')
       return (
         <PaymentNotice
@@ -87,7 +105,7 @@ export default function SubscriptionPage() {
     return (
       <>
         {submitError && <PaymentNotice message={submitError} />}
-        <CardForm priceCents={current.priceCents} onSubmit={handleCardSubmit} />
+        <CardForm priceCents={current.priceCents} email={email} onSubmit={handleCardSubmit} />
       </>
     )
   }

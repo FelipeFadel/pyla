@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Req, Res } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiOperation,
@@ -74,6 +74,42 @@ export class SubscriptionsController {
     // 201 para pedido novo, 200 para o pendente que já existia.
     res.status(created ? 201 : 200);
     return order;
+  }
+
+  @Get(':id')
+  @ApiCookieAuth(SESSION_COOKIE)
+  @ApiOperation({ summary: 'Consulta o estado atual de um pedido do usuário' })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Pedido com o estado atual: PENDING, PAID, REFUSED ou EXPIRED.',
+    type: SubscriptionOrderEnvelopeDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Identificador inválido.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Sem sessão válida.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 404,
+    description: 'Pedido inexistente ou de outro usuário.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Erro interno.',
+    type: ErrorResponseDto,
+  })
+  getOrder(
+    @Req() req: Request & { user: { id: string } },
+    @Param() params: OrderIdParamDto,
+  ) {
+    return this.subscriptionsService.getOrder(req.user.id, params.id);
   }
 
   @Post(':id/payments')
