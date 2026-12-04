@@ -33,13 +33,13 @@ flowchart TD
     F -->|"fecha a aba com o formulário aberto"| X1[["Some no formulário — o Pedido<br/>fica PENDENTE. Por quanto tempo?"]]
     F -->|"paga"| G{"O que o gateway decide?"}
     G -->|"recusado"| H["Pedido RECUSADO<br/>«pessoa» continua gratuita, pode tentar de novo (pedido novo)"]
-    G -->|"aprovado ou em análise"| I["Pedido continua PENDENTE<br/>tela mostra 'Processando pagamento'"]
+    G -->|"aprovado ou em análise"| I["Pedido continua PENDENTE<br/>tela mostra 'Estamos confirmando seu pagamento'"]
     G -->|"gateway fora do ar (502)"| J["Pedido segue PENDENTE, sem pagamento gravado<br/>«pessoa» tenta de novo"]
     I --> M[["«pessoa» fecha o app aqui,<br/>depois de pagar. O que ela vê ao voltar?"]]
     I --> K{"O webhook ou a reconciliação confirmou<br/>o pagamento? (US07)"}
     K -->|"sim, pagamento aprovado"| N(["Pedido PAGO · assinatura ATIVA<br/>«pessoa» é premium — mesmo com o app fechado"])
-    K -->|"ainda não"| O["«pessoa» segue vendo 'processando'<br/>continua gratuita"]
-    O --> L[["E se a confirmação NUNCA chegar?<br/>a pessoa fica 'processando' para sempre?"]]
+    K -->|"ainda não"| O["«pessoa» segue vendo 'confirmando'<br/>continua gratuita"]
+    O --> L[["E se a confirmação NUNCA chegar?<br/>a pessoa fica 'confirmando' para sempre?"]]
 
     style X1 fill:#ffe0e0,stroke:#c62828
     style M fill:#ffe0e0,stroke:#c62828
@@ -52,9 +52,9 @@ O Pedido de assinatura fica PENDENTE e ela continua como usuária gratuita — n
 
 **O que decidimos sobre o nó vermelho M — a pessoa fecha o app depois de pagar:**
 
-O pedido segue PENDENTE até a confirmação do gateway. Se ela voltar e tentar pagar de novo, o Pyla recusa com 409, para não cobrar duas vezes. A ativação do premium depende só da confirmação do gateway (RN16, US07) e não exige que o app esteja aberto; ela vem da #8.
+O pedido segue PENDENTE até a confirmação do gateway. Se ela voltar e tentar pagar de novo, o Pyla recusa com 409, para não cobrar duas vezes. A ativação do premium depende só da confirmação do gateway (RN16, US07) e não exige que o app esteja aberto; ela veio com a #8, pelo webhook.
 
-**O nó vermelho L — a confirmação nunca chega:** já foi resolvido na `architecture.md` §5.4: o Pyla faz reconciliação ativa dos pedidos pendentes, e não depende só do webhook. A implementação é da #8.
+**O nó vermelho L — a confirmação nunca chega:** já foi resolvido na `architecture.md` §5.4: o Pyla faz reconciliação ativa dos pedidos pendentes, e não depende só do webhook. A implementação é da #40 e ainda não foi feita: até lá, se o webhook não chegar, o pedido fica PENDENTE.
 
 ---
 
