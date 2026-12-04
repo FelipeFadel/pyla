@@ -207,9 +207,10 @@ export class SubscriptionsRepository {
     });
   }
 
-  // INSERT ... ON CONFLICT DO NOTHING: duas notificações de um pagamento novo
-  // não estouram a unicidade (um P2002 abortaria a transação toda). Quem perde
-  // a corrida espera a outra gravar e lê o Payment dela. O status só avança.
+  // INSERT ... ON CONFLICT DO NOTHING: quem grava o mesmo pagamento (duas
+  // notificações, ou a notificação e a resposta da cobrança) não estoura a
+  // unicidade (um P2002 abortaria a transação toda). Quem perde a corrida
+  // espera a outra gravar e lê o Payment dela. O status só avança.
   private async savePayment(
     tx: Prisma.TransactionClient,
     orderId: string,
@@ -276,9 +277,10 @@ export class SubscriptionsRepository {
   // Grava o pagamento e, se o gateway recusou, passa o pedido de PENDING para
   // REFUSED, na mesma transação. A atualização é condicional ao status atual:
   // pedido em estado final não volta. Devolve o status do pedido após a gravação.
+  // O webhook pode ter gravado este pagamento antes de a cobrança responder.
   async recordPayment(data: NewPaymentData): Promise<SubscriptionOrderStatus> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.payment.create({ data });
+      await this.savePayment(tx, data.orderId, data);
       // Libera a trava de pagamento junto com a gravação.
       await tx.subscriptionOrder.updateMany({
         where: { id: data.orderId },

@@ -93,7 +93,7 @@
   - Teste primeiro: não há teste novo, porque são só dois comentários e o comportamento não muda. A prova é que os testes unitários e o lint continuam passando e que o diff não tem linha de código alterada.
   - Arquivos previstos: `apps/api/src/subscriptions/webhooks.service.ts` (`// TODO #40` e `// TODO #41`, cada um onde a premissa vale)
 
-- [ ] **Tarefa 13 — O webhook que chega antes da resposta da cobrança**
+- [x] **Tarefa 13 — O webhook que chega antes da resposta da cobrança**
   - Cobre: CA3 (nenhum registro duplicado), pendência da auditoria final
   - Contexto: se o webhook gravar o `Payment` antes de `payOrder` receber a resposta da cobrança, `recordPayment` estoura a unicidade de `gatewayPaymentId` e a pessoa, já cobrada, vê erro.
   - Teste primeiro: e2e de `POST /subscription-orders/:id/payments` em que o gateway falso entrega o webhook assinado antes de devolver o resultado da cobrança. A requisição responde com sucesso e o `orderStatus` atual, há um só `Payment`, o status dele não regride e a trava de pagamento é liberada. Falha porque hoje a segunda gravação estoura.
