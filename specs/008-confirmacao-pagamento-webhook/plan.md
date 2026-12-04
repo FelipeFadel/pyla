@@ -99,7 +99,7 @@
   - Teste primeiro: e2e de `POST /subscription-orders/:id/payments` em que o gateway falso entrega o webhook assinado antes de devolver o resultado da cobrança. A requisição responde com sucesso e o `orderStatus` atual, há um só `Payment`, o status dele não regride e a trava de pagamento é liberada. Falha porque hoje a segunda gravação estoura.
   - Arquivos previstos: `apps/api/src/subscriptions/subscriptions.repository.ts`, um e2e em `apps/api/test/`
 
-- [ ] **Tarefa 14 — O mês de premium conta da aprovação**
+- [x] **Tarefa 14 — O mês de premium conta da aprovação**
   - Cobre: CA1 ("a partir da aprovação"), pendência da auditoria final
   - Contexto: hoje o período é calculado do momento do processamento do webhook.
   - Teste primeiro: teste unitário do `MercadoPagoGateway`, em que `getPayment` devolve a data de aprovação informada pelo gateway (`date_approved`, a conferir na documentação), e e2e do webhook, em que um pagamento aprovado dias antes do relógio fixo gera `currentPeriodEnd` de 1 mês a partir da aprovação. Sem a data na resposta, vale o momento do processamento. Falham porque a porta não devolve a data.
