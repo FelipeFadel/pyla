@@ -111,6 +111,9 @@
   `{ whitelist: true, forbidNonWhitelisted: true, transform: true }`.
 - Todo corpo, query e parâmetro de rota tem DTO em `<dominio>/dto/`.
 - Requisição malformada é recusada antes do service, sem efeito colateral.
+- **Exceção:** o webhook do gateway não tem DTO. Corpo e query ficam livres,
+  porque o gateway pode mandar campos a mais; quem garante a origem é o
+  `x-signature` (ver "Pagamento e webhook").
 
 **Autenticação e acesso (ID9)**
 - O login emite um JWT (`@nestjs/jwt`) num cookie `httpOnly`, `Secure` e
@@ -305,6 +308,9 @@ web). Os e2e da api ficam em `apps/api/test/`.
 - Os hooks de estado do servidor (`useX`) vivem em `features/*/api`. Eles
   expõem `data`, `loading` e `error`, ignoram resposta de requisição já
   obsoleta (troca de tela, troca de filtro) e oferecem `refetch`.
+  **Exceção:** `useOrderStatus` é uma consulta periódica (a cada 3 s) que só
+  avisa o estado final do pedido; não expõe `data`, `loading`, `error` nem
+  `refetch`.
 - O estado de UI fica no componente (`useState`) e não se mistura com o estado
   do servidor.
 
