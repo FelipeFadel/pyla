@@ -205,6 +205,42 @@ describe('MercadoPagoGateway', () => {
       expect(pagamento.externalReference).toBeUndefined();
     });
 
+    it('devolve a data de aprovação informada em date_approved', async () => {
+      fetchFalso.mockResolvedValue(
+        resposta(200, {
+          id: 1,
+          status: 'approved',
+          transaction_amount: 10,
+          date_approved: '2017-06-16T21:10:06.000-04:00',
+        }),
+      );
+
+      const pagamento = await criarGateway().getPayment('1');
+
+      expect(pagamento.approvedAt).toEqual(
+        new Date('2017-06-17T01:10:06.000Z'),
+      );
+    });
+
+    it.each([
+      ['ausente', undefined],
+      ['null', null],
+      ['inválida', 'não é data'],
+    ])('date_approved %s vira approvedAt undefined', async (_caso, valor) => {
+      fetchFalso.mockResolvedValue(
+        resposta(200, {
+          id: 1,
+          status: 'approved',
+          transaction_amount: 10,
+          date_approved: valor,
+        }),
+      );
+
+      const pagamento = await criarGateway().getPayment('1');
+
+      expect(pagamento.approvedAt).toBeUndefined();
+    });
+
     it('404 vira PaymentNotFoundError', async () => {
       fetchFalso.mockResolvedValue(resposta(404, { message: 'not found' }));
       await expect(criarGateway().getPayment('999')).rejects.toBeInstanceOf(

@@ -25,6 +25,8 @@ export interface GatewayPayment {
   statusDetail?: string;
   amountCents: number;
   externalReference?: string;
+  // Quando o gateway aprovou; ausente se ele não informar uma data válida.
+  approvedAt?: Date;
 }
 
 // Erro de domínio: o gateway não conhece o pagamento consultado (404).

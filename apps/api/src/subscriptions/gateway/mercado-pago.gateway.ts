@@ -18,6 +18,14 @@ interface MercadoPagoPaymentResponse {
   status_detail?: string;
   transaction_amount?: number;
   external_reference?: string | null;
+  date_approved?: string | null;
+}
+
+// ISO 8601 com fuso. Ausente, null ou ilegível vira undefined.
+function parseDate(value: string | null | undefined): Date | undefined {
+  if (!value) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
 @Injectable()
@@ -94,6 +102,7 @@ export class MercadoPagoGateway extends PaymentGateway {
       // Math.round evita o erro de ponto flutuante (19.9 * 100 = 1990.0000000000002).
       amountCents: Math.round(body.transaction_amount * 100),
       externalReference: body.external_reference ?? undefined,
+      approvedAt: parseDate(body.date_approved),
     };
   }
 

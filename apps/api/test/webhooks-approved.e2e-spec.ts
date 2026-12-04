@@ -83,16 +83,14 @@ describe('POST /webhooks/mercadopago: pagamento aprovado (e2e)', () => {
     };
   }
 
-  function gatewayDiz(
-    orderId: string,
-    status = 'approved',
-    amountCents = 1990,
-  ) {
+  // Sem approvedAt, vale o momento do processamento.
+  function gatewayDiz(orderId: string, approvedAt?: Date) {
     gateway.payments.set(gatewayPaymentId, {
       gatewayPaymentId,
-      status,
-      amountCents,
+      status: 'approved',
+      amountCents: 1990,
       externalReference: orderId,
+      approvedAt,
     });
   }
 
@@ -156,6 +154,22 @@ describe('POST /webhooks/mercadopago: pagamento aprovado (e2e)', () => {
       status: 'approved',
       amountCents: 1990,
     });
+  });
+
+  it('aprovado dias antes do processamento: o mês conta da aprovação', async () => {
+    const { orderId, userId } = await pedido();
+    gatewayDiz(orderId, new Date('2026-01-31T12:05:00.000Z'));
+    // O aviso só é processado três dias depois da aprovação.
+    now = new Date('2026-02-03T12:00:00.000Z');
+
+    await notificar().expect(200);
+
+    const subscription = await prisma.subscription.findUniqueOrThrow({
+      where: { userId },
+    });
+    expect(subscription.currentPeriodEnd).toEqual(
+      new Date('2026-02-28T12:05:00.000Z'),
+    );
   });
 
   it('pagamento que estava in_process vira approved, sem segundo Payment', async () => {

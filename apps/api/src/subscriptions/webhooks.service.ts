@@ -123,7 +123,8 @@ export class WebhooksService {
         // fica registrado; o estorno do valor cobrado é feito à mão.
         return this.repository.applyApprovedPayment({
           ...data,
-          periodEnd: addCalendarMonth(this.clock.now(), 1),
+          // O mês conta da aprovação; sem a data, do processamento do aviso.
+          periodEnd: addCalendarMonth(payment.approvedAt ?? this.clock.now(), 1),
         });
       case 'rejected':
       case 'cancelled':
