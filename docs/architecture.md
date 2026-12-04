@@ -148,8 +148,8 @@
 - `ConfigModule` global valida no boot que as variáveis obrigatórias existem.
   Se faltar alguma, a API não sobe.
 - As variáveis são `DATABASE_URL` (pooled), `DIRECT_URL` (direta, só para o
-  CLI do Prisma), `JWT_SECRET`, `MP_ACCESS_TOKEN`, `MP_PUBLIC_KEY`,
-  `MP_WEBHOOK_SECRET` e `WEB_ORIGIN`.
+  CLI do Prisma), `JWT_SECRET`, `PAGAMENTO_ACCESS_TOKEN`, `PAGAMENTO_PUBLIC_KEY`,
+  `PAGAMENTO_WEBHOOK_SECRET` e `WEB_ORIGIN`.
 - `.env` está no `.gitignore`. O repositório só tem `.env.example`, com nomes
   e sem valores.
 - Em produção, as variáveis vivem só no painel do Render; no CI, só nos
@@ -187,7 +187,7 @@
   O navegador não decide nada, porque está fora do controle do Pyla: a tela
   só consulta o pedido e informa a pessoa.
 - O webhook é `@Public()` e valida o `x-signature` (HMAC-SHA256 sobre
-  `id:{data.id};request-id:{x-request-id};ts:{ts};` com `MP_WEBHOOK_SECRET`)
+  `id:{data.id};request-id:{x-request-id};ts:{ts};` com `PAGAMENTO_WEBHOOK_SECRET`)
   antes de qualquer leitura de estado. O `ts` chega em segundos no sandbox (a
   documentação também mostra milissegundos): os dois são aceitos, com
   tolerância de 5 minutos, e o manifesto usa o `ts` como veio. A comparação é

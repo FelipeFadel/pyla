@@ -2,9 +2,9 @@ const REQUIRED_VARIABLES = [
   'DATABASE_URL',
   'JWT_SECRET',
   'WEB_ORIGIN',
-  'MP_ACCESS_TOKEN',
-  'MP_WEBHOOK_SECRET',
-  'MP_PUBLIC_KEY',
+  'PAGAMENTO_ACCESS_TOKEN',
+  'PAGAMENTO_WEBHOOK_SECRET',
+  'PAGAMENTO_PUBLIC_KEY',
 ] as const;
 
 // Usado em ConfigModule.forRoot({ validate }). Vazio vale como ausente.

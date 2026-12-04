@@ -407,7 +407,7 @@ describe('Configuração do Mercado Pago', () => {
   })
 
   it('nenhum arquivo do front menciona o Access Token, o segredo do webhook nem a chave do front', () => {
-    const segredos = ['MP_ACCESS' + '_TOKEN', 'MP_WEBHOOK' + '_SECRET', 'VITE_MP_PUBLIC' + '_KEY']
+    const segredos = ['PAGAMENTO_ACCESS' + '_TOKEN', 'PAGAMENTO_WEBHOOK' + '_SECRET', 'VITE_MP_PUBLIC' + '_KEY']
     const arquivos = import.meta.glob('/src/**/*.{ts,tsx}', {
       query: '?raw',
       eager: true,

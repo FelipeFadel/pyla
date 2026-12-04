@@ -25,7 +25,7 @@ const input: CardPaymentInput = {
 function criarGateway() {
   const config = {
     getOrThrow: (name: string) => {
-      if (name !== 'MP_ACCESS_TOKEN') throw new Error('variável inesperada');
+      if (name !== 'PAGAMENTO_ACCESS_TOKEN') throw new Error('variável inesperada');
       return TOKEN;
     },
   } as unknown as ConfigService;

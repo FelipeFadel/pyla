@@ -53,7 +53,7 @@ export class WebhooksService {
       signatureHeader: req.signature,
       requestId: req.requestId,
       dataId,
-      secret: this.config.getOrThrow<string>('MP_WEBHOOK_SECRET'),
+      secret: this.config.getOrThrow<string>('PAGAMENTO_WEBHOOK_SECRET'),
       now: this.clock.now(),
     });
     const base = { type, gatewayPaymentId: dataId, payload };

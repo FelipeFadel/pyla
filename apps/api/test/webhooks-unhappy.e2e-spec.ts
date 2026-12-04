@@ -37,7 +37,7 @@ describe('POST /webhooks/mercadopago: pedido desconhecido, valor divergente e ga
     configureApp(app);
     await app.init();
     prisma = moduleRef.get(PrismaService);
-    secret = process.env.MP_WEBHOOK_SECRET as string;
+    secret = process.env.PAGAMENTO_WEBHOOK_SECRET as string;
   });
 
   async function limpar() {

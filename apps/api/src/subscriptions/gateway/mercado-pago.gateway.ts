@@ -27,7 +27,7 @@ export class MercadoPagoGateway extends PaymentGateway {
   }
 
   async createCardPayment(input: CardPaymentInput): Promise<CardPaymentResult> {
-    const accessToken = this.config.getOrThrow<string>('MP_ACCESS_TOKEN');
+    const accessToken = this.config.getOrThrow<string>('PAGAMENTO_ACCESS_TOKEN');
 
     const response = await this.send(PAYMENTS_URL, {
       method: 'POST',
@@ -64,7 +64,7 @@ export class MercadoPagoGateway extends PaymentGateway {
   }
 
   async getPayment(gatewayPaymentId: string): Promise<GatewayPayment> {
-    const accessToken = this.config.getOrThrow<string>('MP_ACCESS_TOKEN');
+    const accessToken = this.config.getOrThrow<string>('PAGAMENTO_ACCESS_TOKEN');
 
     const response = await this.send(
       `${PAYMENTS_URL}/${encodeURIComponent(gatewayPaymentId)}`,

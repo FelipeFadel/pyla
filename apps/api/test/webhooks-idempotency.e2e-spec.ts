@@ -39,7 +39,7 @@ describe('POST /webhooks/mercadopago: repetição e atraso (e2e)', () => {
     // Servidor já ouvindo: os avisos simultâneos chegam juntos de verdade.
     await app.listen(0);
     prisma = moduleRef.get(PrismaService);
-    secret = process.env.MP_WEBHOOK_SECRET as string;
+    secret = process.env.PAGAMENTO_WEBHOOK_SECRET as string;
   });
 
   async function limpar() {

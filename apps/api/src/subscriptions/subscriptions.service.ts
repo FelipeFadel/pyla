@@ -89,7 +89,7 @@ export class SubscriptionsService {
 
   // A Public Key é pública por natureza; só ela sai daqui.
   getPaymentConfig() {
-    return { publicKey: this.config.getOrThrow<string>('MP_PUBLIC_KEY') };
+    return { publicKey: this.config.getOrThrow<string>('PAGAMENTO_PUBLIC_KEY') };
   }
 
   // TODO #38: um pagamento aprovado vale um período, sem renovação automática.

@@ -118,10 +118,10 @@ describe('Apoio à tela de pagamento (e2e)', () => {
     const res = await server().get('/payment-config').set('Cookie', cookie);
 
     expect(res.status).toBe(200);
-    expect(res.body.data).toEqual({ publicKey: process.env.MP_PUBLIC_KEY });
+    expect(res.body.data).toEqual({ publicKey: process.env.PAGAMENTO_PUBLIC_KEY });
     const texto = JSON.stringify(res.body);
-    expect(texto).not.toContain(process.env.MP_ACCESS_TOKEN as string);
-    expect(texto).not.toContain(process.env.MP_WEBHOOK_SECRET as string);
+    expect(texto).not.toContain(process.env.PAGAMENTO_ACCESS_TOKEN as string);
+    expect(texto).not.toContain(process.env.PAGAMENTO_WEBHOOK_SECRET as string);
   });
 
   it('GET /payment-config sem sessão: 401 (CA14)', async () => {

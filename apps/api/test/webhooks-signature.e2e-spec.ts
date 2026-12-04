@@ -33,7 +33,7 @@ describe('POST /webhooks/mercadopago: assinatura (e2e)', () => {
     configureApp(app);
     await app.init();
     prisma = moduleRef.get(PrismaService);
-    secret = process.env.MP_WEBHOOK_SECRET as string;
+    secret = process.env.PAGAMENTO_WEBHOOK_SECRET as string;
   });
 
   beforeEach(async () => {
