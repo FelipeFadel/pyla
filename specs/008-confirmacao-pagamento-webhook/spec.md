@@ -27,7 +27,7 @@ O texto é o da US07 do `docs/prd.md`. Esta Issue entrega o webhook e o que a pe
 - [ ] **CA8 — Dado** um webhook cujo pagamento o gateway não conhece, ou cujo `external_reference` não aponta para nenhum pedido do Pyla, **quando** ele chega, **então** é registrado e ignorado com segurança: o Pyla responde 2xx e nenhum estado muda.
 - [ ] **CA9 — Dado** um webhook com assinatura válida, **quando** o gateway está fora do ar ou demora além do limite na consulta do pagamento, **então** o Pyla responde 5xx para o gateway reenviar o aviso depois, não altera nada e registra o evento.
 - [ ] **CA10 — Dado** um pagamento aprovado cujo valor não bate com o preço do pedido, **quando** o webhook é processado, **então** o pedido continua "pendente", ninguém vira premium e o evento é registrado como divergente. O valor que vale é o do pedido, e a resposta do gateway nunca o define.
-- [ ] **CA11 — Dado** qualquer resposta, log ou tela do fluxo, **quando** exibidos, **então** o segredo do webhook não aparece neles, nem no repositório. A API não sobe sem `MP_WEBHOOK_SECRET`, e os `.env.example` listam o nome da variável, sem valor.
+- [ ] **CA11 — Dado** qualquer resposta, log ou tela do fluxo, **quando** exibidos, **então** o segredo do webhook não aparece neles, nem no repositório. A API não sobe sem `PAGAMENTO_WEBHOOK_SECRET`, e os `.env.example` listam o nome da variável, sem valor.
 - [ ] **CA12 — Dado** o dono de um pedido, **quando** ele consulta o próprio pedido, **então** recebe o estado atual (`PENDING`, `PAID`, `REFUSED`, `EXPIRED`). O pedido de outro usuário responde 404, e sem sessão, 401.
 - [ ] **CA13 — Dado** que a pessoa acabou de pagar e o pedido está "pendente", **quando** a tela de assinatura está aberta, **então** ela mostra "Estamos confirmando seu pagamento", consulta o pedido sozinha a cada poucos segundos e, quando ele fica "pago", mostra "Premium ativo", sem recarregar a página. Se ele ficar "recusado", mostra a recusa com "Tentar de novo".
 - [ ] **CA14 — Dado** um usuário autenticado, **quando** a tela de assinatura carrega o formulário de cartão, **então** a Public Key vem de uma rota da API, e não de variável do front. A rota exige sessão e devolve só a Public Key. O Access Token e o segredo do webhook nunca saem do servidor.
@@ -57,12 +57,12 @@ Os nós vermelhos da Jornada 1 do `docs/user-flows.md` que dependem desta Issue:
 
 ## Assume que
 
-| Premissa                                                                                                                                                                     | Issue que fecha                     |
-|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------|
-| Se o webhook não chegar, nada recupera o pagamento: o pedido fica "pendente" e a pessoa continua gratuita mesmo tendo pago. A consulta ativa do gateway não existe.          | Reconciliação ativa (#40)           |
-| Pedido que expirou depois das 24h não vira "expirado" no banco, e um pagamento aprovado depois do prazo ativa a assinatura mesmo assim.                                      | #37                                 |
-| Um pagamento aprovado vale um período (1 mês). Não há renovação nem nova cobrança.                                                                                           | #38                                 |
-| Pagamento aprovado que chega para um pedido já "recusado" ou "expirado" não ativa nada e fica só registrado. O dinheiro cobrado nesse caso só volta por estorno feito à mão. | #41                                 |
+| Premissa                                                                                                                                                                     | Issue que fecha           |
+|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------|
+| Se o webhook não chegar, nada recupera o pagamento: o pedido fica "pendente" e a pessoa continua gratuita mesmo tendo pago. A consulta ativa do gateway não existe.          | Reconciliação ativa (#40) |
+| Pedido que expirou depois das 24h não vira "expirado" no banco, e um pagamento aprovado depois do prazo ativa a assinatura mesmo assim.                                      | #37                       |
+| Um pagamento aprovado vale um período (1 mês). Não há renovação nem nova cobrança.                                                                                           | #38                       |
+| Pagamento aprovado que chega para um pedido já "recusado" ou "expirado" não ativa nada e fica só registrado. O dinheiro cobrado nesse caso só volta por estorno feito à mão. | #41                       |
 
 ## Depende de
 
@@ -70,6 +70,6 @@ Os nós vermelhos da Jornada 1 do `docs/user-flows.md` que dependem desta Issue:
 
 ## Dúvidas em aberto
 
-| # | Dúvida                                                                                                                                           | Quem responde |
-|---|--------------------------------------------------------------------------------------------------------------------------------------------------|---------------|
+| # | Dúvida                                                                                                                                                 | Quem responde |
+|---|--------------------------------------------------------------------------------------------------------------------------------------------------------|---------------|
 | 1 | ~~Qual é o número da Issue da reconciliação ativa, para o `// TODO #<issue>` da premissa 1?~~ **Respondida:** #40, aberta depois da aprovação da spec. | Você          |
