@@ -19,6 +19,9 @@ import {
   savePurchaseCopy,
 } from './purchaseCopy'
 
+// Limite da API (#3).
+const ITEMS_MAX = 100
+
 interface Checkout {
   date: string
   paidTotal: string
@@ -67,6 +70,7 @@ export default function NewPurchasePage() {
   // A última cópia que este formulário gravou ou retomou.
   const copyRef = useRef<string>(undefined)
   const [confirmedWhileEditing, setConfirmedWhileEditing] = useState(false)
+  const [insertedWhenFull, setInsertedWhenFull] = useState(false)
   // As mensagens só aparecem depois da primeira tentativa de confirmar.
   const [tried, setTried] = useState(false)
   const [failure, setFailure] = useState<SendFailure>()
@@ -95,10 +99,13 @@ export default function NewPurchasePage() {
   }, [userId, form, opened])
 
   function resumeCopy() {
-    if (!kept) return
-    copyRef.current = kept.raw
-    setOpened(kept.form)
-    setForm(kept.form)
+    // Lida de novo: um envio pendente pode ter gravado a compra e apagado a cópia.
+    const copy = loadPurchaseCopy(userId)
+    if (copy) {
+      copyRef.current = copy.raw
+      setOpened(copy.form)
+      setForm(copy.form)
+    }
     setKept(undefined)
   }
 
@@ -122,13 +129,13 @@ export default function NewPurchasePage() {
 
   async function confirmPurchase() {
     setTried(true)
-    setFailure(undefined)
     // Enviar agora levaria a versão antiga do item e perderia o que está sendo digitado.
     if (editing) {
       setConfirmedWhileEditing(true)
       return
     }
     if (Object.keys(problems).length > 0) return
+    setFailure(undefined)
     try {
       const purchase = await create({ date, storeName, paidTotalCents, items }, () =>
         discardPurchaseCopy(userId, copyRef.current),
@@ -148,6 +155,10 @@ export default function NewPurchasePage() {
         current.map((other) => (other.id === editing.id ? { ...item, id: editing.id } : other)),
       )
       stopEditing()
+      return
+    }
+    if (items.length >= ITEMS_MAX) {
+      setInsertedWhenFull(true)
       return
     }
     changeItems((current) => [
@@ -235,6 +246,11 @@ export default function NewPurchasePage() {
         onRetryCategories={categories.refetch}
         onSubmit={submitItem}
       />
+      {insertedWhenFull && !editing && items.length >= ITEMS_MAX && (
+        <p role="alert" className="rounded bg-perigo-fundo p-sm text-perigo">
+          A compra aceita no máximo {ITEMS_MAX} itens.
+        </p>
+      )}
 
       <CheckoutForm
         sumCents={sumCents}

@@ -23,14 +23,17 @@ export function useCreatePurchase() {
     if (sendingRef.current) return undefined
     sendingRef.current = true
     setSending(true)
+    let created: PurchaseDetail
     try {
-      const created = await createPurchase(purchase)
-      onCreated?.()
-      return mountedRef.current ? created : undefined
-    } finally {
+      created = await createPurchase(purchase)
+    } catch (error) {
+      // Só a falha libera outro envio: gravada a compra, a tela ainda pode estar aqui.
       sendingRef.current = false
       setSending(false)
+      throw error
     }
+    onCreated?.()
+    return mountedRef.current ? created : undefined
   }
 
   return { create, sending }

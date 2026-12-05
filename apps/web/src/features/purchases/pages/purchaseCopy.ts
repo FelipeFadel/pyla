@@ -1,3 +1,4 @@
+import { todayInSaoPaulo } from '../../../shared/format'
 import { UNIT_LABELS } from '../units'
 import type { SentForm } from './placeFailure'
 
@@ -53,7 +54,8 @@ function isForm(form: unknown): form is SentForm {
   )
 }
 
-// Só vale oferecer a cópia legível, no prazo e com algo lançado além da data.
+// Só vale oferecer a cópia legível, no prazo e com algo lançado. A data conta quando não é
+// a de hoje nem a do dia da gravação, que é a que o formulário já trazia.
 function readForm(raw: string): SentForm | undefined {
   let copy: unknown
   try {
@@ -63,8 +65,11 @@ function readForm(raw: string): SentForm | undefined {
   }
   if (!isObject(copy) || typeof copy.savedAt !== 'number') return undefined
   if (Date.now() - copy.savedAt > MAX_AGE_MS || !isForm(copy.form)) return undefined
-  const { storeName, paidTotal, items } = copy.form
-  return items.length > 0 || storeName.trim() || paidTotal.trim() ? copy.form : undefined
+  const { date, storeName, paidTotal, items } = copy.form
+  const dateChanged = date !== todayInSaoPaulo() && date !== todayInSaoPaulo(new Date(copy.savedAt))
+  return items.length > 0 || storeName.trim() || paidTotal.trim() || dateChanged
+    ? copy.form
+    : undefined
 }
 
 // A cópia a oferecer. A que não vale a pergunta é apagada aqui.

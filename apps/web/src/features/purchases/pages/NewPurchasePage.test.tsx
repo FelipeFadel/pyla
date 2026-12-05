@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../../app/routes'
 import { jsonResponse, stubFetch } from '../../auth/pages/testHelpers'
@@ -760,6 +760,27 @@ describe('Confirmar a compra', () => {
     expect(posts(fetchMock)).toHaveLength(1)
   })
 
+  it('depois do sucesso, com o detalhe ainda carregando, não libera outro envio', async () => {
+    const holdDetail = (list: RouteObject[]): RouteObject[] =>
+      list.map((route) => {
+        if (route.path === '/compras/:id') return { ...route, lazy: () => new Promise<never>(() => {}) }
+        return route.children ? { ...route, children: holdDetail(route.children) } : { ...route }
+      })
+    const fetchMock = stubSave()
+    const router = createMemoryRouter(holdDetail(routes), { initialEntries: ['/compras/nova'] })
+    render(<RouterProvider router={router} />)
+    await insertRiceBag()
+    const form = button('Confirmar compra').closest('form')!
+
+    await act(async () => confirm())
+
+    expect(button('Enviando…')).toBeDisabled()
+    await act(async () => {
+      fireEvent.submit(form)
+    })
+    expect(posts(fetchMock)).toHaveLength(1)
+  })
+
   it('ignora a resposta que chega depois de a pessoa sair da tela', async () => {
     let answer: (response: Response) => void = () => {}
     stubSave(() => new Promise<Response>((resolve) => (answer = resolve)))
@@ -957,6 +978,7 @@ describe('Recusa e falha do envio', () => {
   it.each([
     ['falha de rede', () => Promise.reject(new TypeError('Failed to fetch'))],
     ['erro 500', refused(500, 'Erro interno do servidor.')],
+    ['resposta de sucesso que se perde no meio', () => new Response('{"data":', { status: 201 })],
   ])('na %s avisa que a compra pode ter sido salva e leva à lista', async (_case, post) => {
     const fetchMock = stubSave(post)
     await fillPurchase()
@@ -975,6 +997,25 @@ describe('Recusa e falha do envio', () => {
     // Nova tentativa continua possível.
     confirm()
     await vi.waitFor(() => expect(posts(fetchMock)).toHaveLength(2))
+  })
+})
+
+describe('Reenvio barrado depois de uma falha', () => {
+  it.each([
+    ['item em edição', () => fireEvent.click(button('Editar Arroz'))],
+    ['formulário inválido', () => typeDate('')],
+  ])('com %s mantém o aviso de compra incerta e o link', async (_case, block) => {
+    const fetchMock = stubSave(refused(500, 'Erro interno do servidor.'))
+    renderForm()
+    await insertRiceBag()
+    confirm()
+    await screen.findByRole('link', { name: 'Ver minhas compras' })
+
+    block()
+    confirm()
+
+    expect(screen.getByRole('link', { name: 'Ver minhas compras' })).toBeInTheDocument()
+    expect(posts(fetchMock)).toHaveLength(1)
   })
 })
 
@@ -1110,6 +1151,24 @@ describe('Guardar o formulário no navegador', () => {
     await act(() => router.navigate('/'))
     await act(async () => answer(saved()))
 
+    expect(localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('não retoma a compra que foi gravada enquanto a pergunta estava na tela', async () => {
+    let answer: (response: Response) => void = () => {}
+    const { router } = await openForm(
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    )
+    await insertRiceBag()
+    confirm()
+
+    await act(() => router.navigate('/'))
+    await act(() => router.navigate('/compras/nova'))
+    const resume = await screen.findByRole('button', { name: 'Retomar' })
+    await act(async () => answer(saved()))
+    fireEvent.click(resume)
+
+    expect(await screen.findByText('Nenhum item na lista.')).toBeInTheDocument()
     expect(localStorage.getItem(KEY)).toBeNull()
   })
 
@@ -1267,6 +1326,7 @@ describe('Retomar ou descartar a compra guardada', () => {
   it.each<[string, Partial<typeof keptForm>]>([
     ['só a loja', { items: [], paidTotal: '' }],
     ['só o total pago', { items: [], storeName: '' }],
+    ['só a data mudada', { items: [], storeName: '', paidTotal: '' }],
   ])('também pergunta quando a cópia tem %s', async (_case, part) => {
     keep({ ...keptForm, ...part })
     open()
@@ -1282,7 +1342,17 @@ describe('Retomar ou descartar a compra guardada', () => {
       'vencida há mais de 7 dias',
       JSON.stringify({ savedAt: NOW - 7 * DAY - 1, form: keptForm }),
     ],
-    ['sem item, loja nem total', broken({ ...keptForm, items: [], storeName: ' ', paidTotal: '' })],
+    [
+      'sem item, loja nem total, com a data de hoje',
+      broken({ date: '2026-12-05', items: [], storeName: ' ', paidTotal: '' }),
+    ],
+    [
+      'vazia de um dia anterior, com a data daquele dia',
+      JSON.stringify({
+        savedAt: NOW - DAY,
+        form: { date: '2026-12-04', items: [], storeName: '', paidTotal: '' },
+      }),
+    ],
     ['que não é JSON', '{"savedAt":'],
     ['nula', 'null'],
     ['sem data de gravação', JSON.stringify({ form: keptForm })],
@@ -1311,5 +1381,52 @@ describe('Retomar ou descartar a compra guardada', () => {
 
     await expectBlank()
     expect(localStorage.getItem('pyla:compra:u2')).toBe(other)
+  })
+})
+
+describe('Limite de 100 itens', () => {
+  async function openWith(count: number) {
+    const items = Array.from({ length: count }, (_, i) => ({ ...keptItem, id: i + 1 }))
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({ savedAt: Date.now(), form: { ...keptForm, items } }),
+    )
+    stubSave()
+    renderForm()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retomar' }))
+  }
+
+  const message = 'A compra aceita no máximo 100 itens.'
+
+  it('o 100º item entra e o 101º não, com mensagem e o digitado mantido', async () => {
+    await openWith(99)
+    await fillItem({ name: 'Leite' })
+    submit()
+    expect(rows()).toHaveLength(100)
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
+
+    await fillItem({ name: 'Café' })
+    submit()
+
+    expect(rows()).toHaveLength(100)
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(field('name')).toHaveValue('Café')
+
+    // Aberta uma vaga, a mensagem sai.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remover Arroz' })[0])
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
+  })
+
+  it('com 100 na lista ainda edita um item', async () => {
+    await openWith(100)
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Editar Arroz' })[0])
+    await screen.findByRole('option', { name: 'Mercearia' })
+    fireEvent.change(field('quantity'), { target: { value: '3' } })
+    submit('Salvar item')
+
+    expect(rows()).toHaveLength(100)
+    expect(rows()[0]).toHaveTextContent('3 × 5 kg')
+    expect(screen.queryByText(message)).not.toBeInTheDocument()
   })
 })
