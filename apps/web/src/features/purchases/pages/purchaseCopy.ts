@@ -3,8 +3,8 @@ import { UNIT_LABELS } from '../units'
 import type { SentForm } from './placeFailure'
 
 // Cópia do formulário no navegador, uma por usuário. Nada aqui chama a API.
-// TODO #44: o rascunho vive só no navegador; o servidor como fonte da verdade
-// (architecture.md §5.4) é premissa da spec, com Issue a abrir (US02, rascunho no servidor).
+// TODO #46: o rascunho vive só no navegador; o servidor como fonte da verdade
+// (architecture.md §5.4) é premissa da spec (US02, rascunho no servidor).
 
 const keyOf = (userId: string) => `pyla:compra:${userId}`
 
