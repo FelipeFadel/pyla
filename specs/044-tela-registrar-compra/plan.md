@@ -49,7 +49,7 @@
   - Teste primeiro: o corpo do `POST /purchases` tem centavos, unidades da API e omite loja e total vazios; abre o detalhe com aviso de sucesso; dois cliques geram um envio. Falha porque não há confirmação.
   - Arquivos previstos: `features/purchases/{api,components,pages}/`
 
-- [ ] **Tarefa 7 — Barrar a compra inválida antes do envio**
+- [x] **Tarefa 7 — Barrar a compra inválida antes do envio**
   - Cobre: CA8
   - Teste primeiro: total maior que a soma, data futura ou vazia e lista sem itens não chamam a API e mostram o que corrigir. Falha porque hoje a compra é enviada.
   - Arquivos previstos: `features/purchases/{components,pages}/`

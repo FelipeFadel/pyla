@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { TextField } from '../../../shared/form'
-import { todayInSaoPaulo } from '../../../shared/format'
+import { formatMoney, todayInSaoPaulo } from '../../../shared/format'
 import { useCategories } from '../api/useCategories'
 import { useCreatePurchase } from '../api/useCreatePurchase'
 import CheckoutForm from '../components/CheckoutForm'
@@ -9,7 +9,35 @@ import DraftItemList from '../components/DraftItemList'
 import ItemForm from '../components/ItemForm'
 import type { DraftItem } from '../draftItem'
 import { EMPTY_ITEM_FIELDS, toItemFields, type ItemFields } from '../itemForm'
-import { itemValueCents } from '../itemValues'
+import { itemValueCents, parseCents } from '../itemValues'
+
+interface Checkout {
+  date: string
+  paidTotal: string
+  paidTotalCents?: number
+  itemCount: number
+  sumCents: number
+}
+
+// O que impede o envio, tudo de uma vez.
+function checkPurchase({ date, paidTotal, paidTotalCents, itemCount, sumCents }: Checkout) {
+  const errors: { date?: string; paidTotal?: string; items?: string } = {}
+
+  if (!date) errors.date = 'Informe a data da compra.'
+  // AAAA-MM-DD se compara como texto.
+  else if (date > todayInSaoPaulo()) errors.date = 'A data da compra não pode estar no futuro.'
+
+  if (itemCount === 0) errors.items = 'Insira ao menos um item antes de confirmar.'
+
+  // Total ilegível não pode ser enviado como se estivesse em branco.
+  if (paidTotal.trim() && paidTotalCents === undefined) {
+    errors.paidTotal = 'O total pago deve ser um valor em reais, como 85,00.'
+  } else if (itemCount > 0 && paidTotalCents !== undefined && paidTotalCents > sumCents) {
+    errors.paidTotal = `O total pago não pode passar da soma dos itens (${formatMoney(sumCents)}).`
+  }
+
+  return errors
+}
 
 export default function NewPurchasePage() {
   const categories = useCategories()
@@ -20,23 +48,37 @@ export default function NewPurchasePage() {
   const [items, setItems] = useState<DraftItem[]>([])
   const [paidTotal, setPaidTotal] = useState('')
   const [confirmedWhileEditing, setConfirmedWhileEditing] = useState(false)
+  // As mensagens só aparecem depois da primeira tentativa de confirmar.
+  const [tried, setTried] = useState(false)
   // O item novo e o item em edição ficam separados: editar não apaga o que estava sendo digitado.
   const [newFields, setNewFields] = useState(EMPTY_ITEM_FIELDS)
   const [editing, setEditing] = useState<{ id: number; fields: ItemFields }>()
 
   const sumCents = items.reduce((total, item) => total + itemValueCents(item), 0)
+  // Sem total quando o campo está em branco ou ilegível.
+  const paidTotalCents = parseCents(paidTotal)
+  const problems = checkPurchase({
+    date,
+    paidTotal,
+    paidTotalCents,
+    itemCount: items.length,
+    sumCents,
+  })
+  const errors = tried ? problems : {}
 
   function stopEditing() {
     setEditing(undefined)
     setConfirmedWhileEditing(false)
   }
 
-  async function confirmPurchase(paidTotalCents?: number) {
+  async function confirmPurchase() {
+    setTried(true)
     // Enviar agora levaria a versão antiga do item e perderia o que está sendo digitado.
     if (editing) {
       setConfirmedWhileEditing(true)
       return
     }
+    if (Object.keys(problems).length > 0) return
     const purchase = await create({ date, storeName, paidTotalCents, items })
     if (purchase) {
       navigate(`/compras/${purchase.id}`, { replace: true, state: { created: true } })
@@ -74,6 +116,7 @@ export default function NewPurchasePage() {
           type="date"
           value={date}
           onChange={setDate}
+          errors={errors.date ? [errors.date] : []}
         />
         <TextField
           id="purchase-store"
@@ -109,11 +152,13 @@ export default function NewPurchasePage() {
       <CheckoutForm
         sumCents={sumCents}
         paidTotal={paidTotal}
+        paidTotalCents={paidTotalCents}
+        paidTotalError={errors.paidTotal}
         onPaidTotalChange={setPaidTotal}
         blockedReason={
           confirmedWhileEditing
             ? 'Salve ou cancele a edição do item antes de confirmar.'
-            : undefined
+            : errors.items
         }
         sending={sending}
         onConfirm={confirmPurchase}

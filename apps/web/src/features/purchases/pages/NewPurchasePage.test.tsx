@@ -772,3 +772,91 @@ describe('Confirmar a compra', () => {
     expect(router.state.location.pathname).toBe('/')
   })
 })
+
+const dateField = () => screen.getByLabelText('Data da compra')
+
+const typeDate = (value: string) => fireEvent.change(dateField(), { target: { value } })
+
+describe('Barrar a compra inválida antes do envio', () => {
+  // 02:00 UTC do dia 5 ainda é dia 4 em America/Sao_Paulo.
+  async function openForm() {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-05T02:00:00Z'))
+    const fetchMock = stubSave()
+    renderForm()
+    await screen.findByRole('option', { name: 'Mercearia' })
+    return fetchMock
+  }
+
+  it('sem nenhum item não envia e pede para inserir um', async () => {
+    const fetchMock = await openForm()
+
+    confirm()
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Insira ao menos um item antes de confirmar.',
+    )
+    expect(posts(fetchMock)).toHaveLength(0)
+
+    await insertRiceBag()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['vazia', '', 'Informe a data da compra.'],
+    ['futura', '2026-12-05', 'A data da compra não pode estar no futuro.'],
+  ])('com a data %s não envia e diz o que corrigir no campo', async (_case, date, message) => {
+    const fetchMock = await openForm()
+    await insertRiceBag()
+    typeDate(date)
+
+    confirm()
+
+    expect(dateField()).toHaveAttribute('aria-invalid', 'true')
+    expect(dateField()).toHaveAccessibleDescription(message)
+    expect(posts(fetchMock)).toHaveLength(0)
+
+    typeDate('2026-12-04')
+    expect(dateField()).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  it('com total pago maior que a soma não envia; igual à soma envia', async () => {
+    const fetchMock = await openForm()
+    await insertRiceBag()
+    typePaidTotal('20,01')
+
+    confirm()
+
+    // \u00a0: o Intl separa "R$" do número com um espaço não separável.
+    expect(paidTotal()).toHaveAccessibleDescription(
+      'O total pago não pode passar da soma dos itens (R$\u00a020,00).',
+    )
+    expect(posts(fetchMock)).toHaveLength(0)
+
+    typePaidTotal('20,00')
+    expect(paidTotal()).toHaveAttribute('aria-invalid', 'false')
+    confirm()
+    await vi.waitFor(() => expect(posts(fetchMock)).toHaveLength(1))
+    expect(sentBody(fetchMock)).toMatchObject({ date: '2026-12-04', paidTotalCents: 2000 })
+  })
+
+  it('mostra todos os problemas de uma vez, só na tentativa de confirmar', async () => {
+    const fetchMock = await openForm()
+    typeDate('')
+    typePaidTotal('18.50')
+    expect(dateField()).toHaveAttribute('aria-invalid', 'false')
+    expect(paidTotal()).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    confirm()
+
+    expect(dateField()).toHaveAccessibleDescription('Informe a data da compra.')
+    expect(paidTotal()).toHaveAccessibleDescription(
+      'O total pago deve ser um valor em reais, como 85,00.',
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Insira ao menos um item antes de confirmar.',
+    )
+    expect(posts(fetchMock)).toHaveLength(0)
+  })
+})

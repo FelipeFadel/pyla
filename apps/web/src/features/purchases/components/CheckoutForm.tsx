@@ -1,38 +1,33 @@
-import { useState, type FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { TextField } from '../../../shared/form'
 import { formatMoney } from '../../../shared/format'
-import { parseCents } from '../itemValues'
 
 interface CheckoutFormProps {
   sumCents: number
   paidTotal: string
+  // Ausente quando o campo está em branco ou ilegível.
+  paidTotalCents?: number
+  paidTotalError?: string
   onPaidTotalChange: (value: string) => void
   // Motivo, dito à pessoa, para a compra ainda não poder ser confirmada.
   blockedReason?: string
   sending: boolean
-  // Sem total quando o campo está em branco.
-  onConfirm: (paidTotalCents?: number) => void
+  onConfirm: () => void
 }
 
 export default function CheckoutForm({
   sumCents,
   paidTotal,
+  paidTotalCents,
+  paidTotalError,
   onPaidTotalChange,
   blockedReason,
   sending,
   onConfirm,
 }: CheckoutFormProps) {
-  // A mensagem só aparece na tentativa de confirmar, não a cada tecla.
-  const [showError, setShowError] = useState(false)
-  const typed = paidTotal.trim()
-  const paidTotalCents = typed ? parseCents(typed) : undefined
-  const unreadable = typed !== '' && paidTotalCents === undefined
-
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    // Total ilegível não pode ser enviado como se estivesse em branco.
-    setShowError(unreadable)
-    if (!unreadable) onConfirm(paidTotalCents)
+    onConfirm()
   }
 
   return (
@@ -47,11 +42,8 @@ export default function CheckoutForm({
         label="Total pago (R$, opcional)"
         inputMode="decimal"
         value={paidTotal}
-        onChange={(value) => {
-          setShowError(false)
-          onPaidTotalChange(value)
-        }}
-        errors={showError ? ['O total pago deve ser um valor em reais, como 85,00.'] : []}
+        onChange={onPaidTotalChange}
+        errors={paidTotalError ? [paidTotalError] : []}
       />
       {paidTotalCents !== undefined && (
         <div
