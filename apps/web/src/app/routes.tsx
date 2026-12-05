@@ -27,6 +27,12 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        path: '/compras',
+        lazy: async () => ({
+          Component: (await import('../features/purchases/pages/PurchaseListPage')).default,
+        }),
+      },
+      {
         path: '/assinatura',
         lazy: async () => ({
           Component: (await import('../features/subscription/pages/SubscriptionPage')).default,

@@ -19,7 +19,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — Listar as compras**
+- [x] **Tarefa 1 — Listar as compras**
   - Cobre: CA18, CA19, CA22 (lista), CA23 (lista)
   - Teste primeiro: em `/compras`, as compras aparecem na ordem recebida, com data, loja ou "Sem loja informada", total e itens; lista vazia mostra o convite; falha mostra "Tentar de novo"; sem sessão vai ao login. Falha porque a rota não existe.
   - Arquivos previstos: `features/purchases/{api,pages}/`, `app/routes.tsx`, `features/auth/pages/HomePage.tsx`

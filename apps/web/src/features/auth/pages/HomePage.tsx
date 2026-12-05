@@ -36,6 +36,9 @@ export default function HomePage() {
           {error}
         </p>
       )}
+      <Link to="/compras" className="font-semibold text-primaria">
+        Minhas compras
+      </Link>
       <Link to="/assinatura" className="font-semibold text-primaria">
         Assinar o premium
       </Link>
