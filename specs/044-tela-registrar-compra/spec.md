@@ -1,6 +1,6 @@
 ---
 issue: 44
-status: rascunho   # rascunho | aprovada
+status: aprovada # rascunho | aprovada
 ---
 
 # US02 — Registrar uma compra item a item (parte 2: telas web)
@@ -78,11 +78,11 @@ A sessão que expira leva ao login, e o conteúdo guardado é oferecido quando o
 
 ## Assume que
 
-| Premissa | Issue que fecha |
-| --- | --- |
-| O rascunho vive só no navegador. O `architecture.md` §5.4 prevê o servidor como fonte da verdade, e os critérios de rascunho da US02 só fecham com ele. | A abrir (US02 — rascunho no servidor) |
-| A compra confirmada não alimenta a base coletiva e a pessoa não é avisada disso. | A abrir (US02 — base coletiva de preços) |
-| A loja é só digitada, sem sugestão por localização. | A abrir (US02 — sugestão de loja por localização) |
+| Premissa                                                                                                                                                | Issue que fecha                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| O rascunho vive só no navegador. O `architecture.md` §5.4 prevê o servidor como fonte da verdade, e os critérios de rascunho da US02 só fecham com ele. | A abrir (US02 — rascunho no servidor)             |
+| A compra confirmada não alimenta a base coletiva e a pessoa não é avisada disso.                                                                        | A abrir (US02 — base coletiva de preços)          |
+| A loja é só digitada, sem sugestão por localização.                                                                                                     | A abrir (US02 — sugestão de loja por localização) |
 
 ## Depende de
 
@@ -90,5 +90,5 @@ A sessão que expira leva ao login, e o conteúdo guardado é oferecido quando o
 
 ## Dúvidas em aberto
 
-| # | Dúvida | Quem responde |
-| --- | --- | --- |
+| #   | Dúvida | Quem responde |
+| --- | ------ | ------------- |
