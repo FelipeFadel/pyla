@@ -29,7 +29,7 @@
   - Teste primeiro: em `/compras/:id` aparecem itens, soma, desconto de caixa e total; 404 e 400 mostram "Compra não encontrada" com link para a lista; falha mostra "Tentar de novo". Falha porque a rota não existe.
   - Arquivos previstos: `features/purchases/{api,pages}/`, `app/routes.tsx`
 
-- [ ] **Tarefa 3 — Montar o formulário que insere item de produto novo**
+- [x] **Tarefa 3 — Montar o formulário que insere item de produto novo**
   - Cobre: CA1, CA2, CA6 (categoria), CA22 (categorias), CA23 (formulário)
   - Teste primeiro: o formulário abre com a data de hoje, loja vazia e sem itens; ao inserir um item, ele aparece com o subtotal e a soma muda, inclusive no arredondamento de meio centavo. Falha porque a tela não existe.
   - Arquivos previstos: `features/purchases/{api,components,pages}/`, `app/routes.tsx`

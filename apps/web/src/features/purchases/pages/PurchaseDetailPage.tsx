@@ -1,13 +1,9 @@
 import { Link, useParams } from 'react-router'
 import { formatDate, formatMoney } from '../../../shared/format'
 import { ApiError } from '../../../shared/http'
-import type { PurchaseDetail, PurchaseItem, Unit } from '../api/purchasesApi'
+import type { PurchaseDetail, PurchaseItem } from '../api/purchasesApi'
 import { usePurchase } from '../api/usePurchase'
-
-const UNIT_LABELS: Record<Unit, string> = { KG: 'kg', G: 'g', L: 'L', ML: 'mL', UNIT: 'un' }
-
-// Quantidade e tamanho aceitam até 3 casas decimais.
-const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 })
+import { decimal, UNIT_LABELS } from '../units'
 
 function Field({ label, value }: { label: string; value: string }) {
   return (

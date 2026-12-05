@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { TextField } from '../../../shared/form'
 import { ApiError, NetworkError } from '../../../shared/http'
 import { isSessionExpired, type NewPlan, type Plan } from '../api/plansApi'
 import { NETWORK_MESSAGE } from './planMessages'
@@ -20,60 +21,6 @@ function parsePrice(text: string): number | undefined {
   if (normalized === '') return undefined
   const value = Number(normalized)
   return Number.isFinite(value) ? Math.round(value * 100) / 100 : undefined
-}
-
-interface PlanFieldProps {
-  id: string
-  label: string
-  value: string
-  onChange: (value: string) => void
-  errors?: string[]
-  inputMode?: 'decimal'
-  autoComplete?: string
-}
-
-function PlanField({ id, label, value, onChange, errors = [], inputMode, autoComplete }: PlanFieldProps) {
-  const errorId = `${id}-erro`
-  const hasError = errors.length > 0
-
-  return (
-    <div className="flex flex-col gap-xxs">
-      <label htmlFor={id} className="text-legenda font-semibold text-texto">
-        {label}
-      </label>
-      <input
-        id={id}
-        name={id}
-        type="text"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        inputMode={inputMode}
-        autoComplete={autoComplete}
-        aria-invalid={hasError}
-        aria-describedby={hasError ? errorId : undefined}
-        className={`w-full rounded border ${hasError ? 'border-perigo' : 'border-desabilitado'} bg-superficie px-sm py-xs text-texto`}
-      />
-      {hasError && (
-        <p id={errorId} className="flex items-center gap-xxs text-legenda text-perigo">
-          <svg
-            aria-hidden="true"
-            focusable="false"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="h-4 w-4 shrink-0"
-          >
-            <circle cx="12" cy="12" r="10" />
-            <path d="M12 8v4M12 16h.01" />
-          </svg>
-          <span>{errors.join(' ')}</span>
-        </p>
-      )}
-    </div>
-  )
 }
 
 export function PlanForm({ onSubmit, plan, onCancel }: PlanFormProps) {
@@ -143,7 +90,7 @@ export function PlanForm({ onSubmit, plan, onCancel }: PlanFormProps) {
           {generalError}
         </div>
       )}
-      <PlanField
+      <TextField
         id={`${idPrefix}-name`}
         label="Nome"
         value={name}
@@ -151,7 +98,7 @@ export function PlanForm({ onSubmit, plan, onCancel }: PlanFormProps) {
         autoComplete="off"
         errors={fieldErrors.name}
       />
-      <PlanField
+      <TextField
         id={`${idPrefix}-price`}
         label="Preço (R$)"
         value={price}

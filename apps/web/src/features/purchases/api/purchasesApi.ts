@@ -42,3 +42,13 @@ export interface PurchaseDetail {
 export function getPurchase(id: string) {
   return request<PurchaseDetail>(`/purchases/${encodeURIComponent(id)}`)
 }
+
+export interface Category {
+  id: string
+  name: string
+}
+
+// Categorias fixas do sistema, já em ordem alfabética.
+export function listCategories() {
+  return request<Category[]>('/categories')
+}

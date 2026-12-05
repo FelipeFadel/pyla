@@ -33,6 +33,12 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        path: '/compras/nova',
+        lazy: async () => ({
+          Component: (await import('../features/purchases/pages/NewPurchasePage')).default,
+        }),
+      },
+      {
         path: '/compras/:id',
         lazy: async () => ({
           Component: (await import('../features/purchases/pages/PurchaseDetailPage')).default,
