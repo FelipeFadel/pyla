@@ -545,3 +545,230 @@ describe('Sugestão de produtos já registrados', () => {
     expect(screen.queryByRole('button', { name: /Arruda/ })).not.toBeInTheDocument()
   })
 })
+
+const savedPurchase = {
+  id: 'compra-1',
+  date: '2026-12-01',
+  store: null,
+  items: [],
+  itemsTotalCents: 6500,
+  cashDiscountCents: 0,
+  totalCents: 6500,
+}
+
+const saved = () => jsonResponse(201, { data: savedPurchase })
+
+// POST responde com `post`; o GET do detalhe devolve a compra gravada.
+function stubSave(post: () => Response | Promise<Response> = saved) {
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const { pathname } = new URL(url)
+    if (pathname.endsWith('/auth/me')) return session()
+    if (pathname.endsWith('/categories')) return categories()
+    if (pathname.endsWith('/products')) return found(riceProduct)
+    if (init?.method === 'POST') return post()
+    return jsonResponse(200, { data: savedPurchase })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+const posts = (fetchMock: ReturnType<typeof stubSave>) =>
+  fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')
+
+const sentBody = (fetchMock: ReturnType<typeof stubSave>) =>
+  JSON.parse(String(posts(fetchMock)[0][1]?.body))
+
+const paidTotal = () => screen.getByLabelText('Total pago (R$, opcional)')
+
+const typePaidTotal = (value: string) => fireEvent.change(paidTotal(), { target: { value } })
+
+const confirm = () => fireEvent.click(button('Confirmar compra'))
+
+const difference = () => screen.queryByRole('group', { name: 'Diferença de caixa' })
+
+async function insertRiceBag() {
+  await fillItem({})
+  submit()
+}
+
+describe('Confirmar a compra', () => {
+  it('envia centavos e unidades da API, sem loja nem total quando em branco', async () => {
+    const fetchMock = stubSave()
+    renderForm()
+    await insertRiceBag()
+    await fillItem({ name: 'Leite', category: 'c1', quantity: '1,5', size: '500', price: '3,33' })
+    fireEvent.change(screen.getByLabelText('Unidade'), { target: { value: 'ML' } })
+    submit()
+    fireEvent.change(screen.getByLabelText('Data da compra'), { target: { value: '2026-12-01' } })
+    fireEvent.change(screen.getByLabelText('Loja (opcional)'), { target: { value: '   ' } })
+
+    confirm()
+
+    await vi.waitFor(() => expect(posts(fetchMock)).toHaveLength(1))
+    const [url, init] = posts(fetchMock)[0]
+    expect(String(url)).toMatch(/\/purchases$/)
+    expect(init?.credentials).toBe('include')
+    // Loja e total em branco ficam de fora do corpo, não vão vazios.
+    expect(Object.keys(sentBody(fetchMock)).sort()).toEqual(['date', 'items'])
+    expect(sentBody(fetchMock)).toEqual({
+      date: '2026-12-01',
+      items: [
+        {
+          name: 'Arroz',
+          categoryId: 'c2',
+          quantity: 2,
+          packageSize: 5,
+          unit: 'KG',
+          fullPriceCents: 1000,
+          discountCents: 0,
+        },
+        {
+          name: 'Leite',
+          categoryId: 'c1',
+          quantity: 1.5,
+          packageSize: 500,
+          unit: 'ML',
+          fullPriceCents: 333,
+          discountCents: 0,
+        },
+      ],
+    })
+  })
+
+  it('envia a loja, o total em centavos e o produto registrado só pelo productId', async () => {
+    const fetchMock = stubSave()
+    renderForm()
+    await screen.findByRole('option', { name: 'Mercearia' })
+    typeName('arr')
+    fireEvent.click(await suggestion())
+    fireEvent.change(field('quantity'), { target: { value: '2' } })
+    fireEvent.change(field('size'), { target: { value: '5' } })
+    fireEvent.change(field('price'), { target: { value: '28,50' } })
+    fireEvent.change(field('discount'), { target: { value: '2' } })
+    submit()
+    fireEvent.change(screen.getByLabelText('Loja (opcional)'), {
+      target: { value: '  Mercado Bom ' },
+    })
+    typePaidTotal('50,5')
+
+    confirm()
+
+    await vi.waitFor(() => expect(posts(fetchMock)).toHaveLength(1))
+    expect(sentBody(fetchMock)).toMatchObject({ storeName: 'Mercado Bom', paidTotalCents: 5050 })
+    expect(sentBody(fetchMock).items).toEqual([
+      {
+        productId: 'p1',
+        quantity: 2,
+        packageSize: 5,
+        unit: 'KG',
+        fullPriceCents: 2850,
+        discountCents: 200,
+      },
+    ])
+  })
+
+  it('mostra a diferença de caixa antes de confirmar, só com total preenchido', async () => {
+    const fetchMock = stubSave()
+    renderForm()
+    await insertRiceBag()
+    expect(difference()).not.toBeInTheDocument()
+
+    // Soma 20,00 − total pago 18,50.
+    typePaidTotal('18,50')
+    expect(difference()).toHaveTextContent(/R\$\s1,50/)
+
+    typePaidTotal('   ')
+    expect(difference()).not.toBeInTheDocument()
+    expect(posts(fetchMock)).toHaveLength(0)
+  })
+
+  it('não envia um total pago ilegível e diz o formato no campo', async () => {
+    const fetchMock = stubSave()
+    renderForm()
+    await insertRiceBag()
+    typePaidTotal('18.50')
+
+    confirm()
+
+    expect(paidTotal()).toHaveAccessibleDescription(
+      'O total pago deve ser um valor em reais, como 85,00.',
+    )
+    expect(difference()).not.toBeInTheDocument()
+    expect(posts(fetchMock)).toHaveLength(0)
+
+    typePaidTotal('18,50')
+    expect(paidTotal()).not.toHaveAccessibleDescription()
+  })
+
+  it('com um item em edição não envia, para não perder o que foi digitado', async () => {
+    const fetchMock = stubSave()
+    renderForm()
+    await insertRiceBag()
+    fireEvent.click(button('Editar Arroz'))
+    fireEvent.change(field('quantity'), { target: { value: '3' } })
+
+    confirm()
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Salve ou cancele a edição do item antes de confirmar.',
+    )
+    expect(field('quantity')).toHaveValue('3')
+    expect(posts(fetchMock)).toHaveLength(0)
+
+    submit('Salvar item')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    confirm()
+    await vi.waitFor(() => expect(posts(fetchMock)).toHaveLength(1))
+    expect(sentBody(fetchMock).items[0].quantity).toBe(3)
+  })
+
+  it('abre o detalhe da compra gravada com o aviso de sucesso', async () => {
+    const fetchMock = stubSave()
+    renderForm()
+    await insertRiceBag()
+
+    confirm()
+
+    // O dado do GET /purchases/:id já na tela, junto do aviso.
+    expect(await screen.findByText('Sem loja informada')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Detalhe da compra' })).toBeInTheDocument()
+    expect(screen.getByText('Compra registrada com sucesso.')).toBeInTheDocument()
+    expect(callsTo(fetchMock, /\/purchases\/compra-1$/)).toHaveLength(1)
+  })
+
+  it('não envia de novo enquanto o primeiro envio está em andamento', async () => {
+    let answer: (response: Response) => void = () => {}
+    const fetchMock = stubSave(() => new Promise<Response>((resolve) => (answer = resolve)))
+    renderForm()
+    await insertRiceBag()
+    const form = button('Confirmar compra').closest('form')!
+
+    // Dois envios no mesmo instante, antes de a tela se redesenhar.
+    act(() => {
+      form.requestSubmit()
+      form.requestSubmit()
+    })
+
+    expect(button('Enviando…')).toBeDisabled()
+    fireEvent.submit(form)
+    expect(posts(fetchMock)).toHaveLength(1)
+
+    await act(async () => answer(saved()))
+    expect(await screen.findByRole('heading', { name: 'Detalhe da compra' })).toBeInTheDocument()
+    expect(posts(fetchMock)).toHaveLength(1)
+  })
+
+  it('ignora a resposta que chega depois de a pessoa sair da tela', async () => {
+    let answer: (response: Response) => void = () => {}
+    stubSave(() => new Promise<Response>((resolve) => (answer = resolve)))
+    const router = createMemoryRouter(routes, { initialEntries: ['/compras/nova'] })
+    render(<RouterProvider router={router} />)
+    await insertRiceBag()
+    confirm()
+
+    await act(() => router.navigate('/'))
+    await act(async () => answer(saved()))
+
+    expect(router.state.location.pathname).toBe('/')
+  })
+})

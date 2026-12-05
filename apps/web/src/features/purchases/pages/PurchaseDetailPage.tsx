@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { formatDate, formatMoney } from '../../../shared/format'
 import { ApiError } from '../../../shared/http'
 import type { PurchaseDetail, PurchaseItem } from '../api/purchasesApi'
@@ -69,6 +69,8 @@ function Purchase({ purchase }: { purchase: PurchaseDetail }) {
 
 export default function PurchaseDetailPage() {
   const { id = '' } = useParams()
+  // Marcado por quem acabou de registrar a compra.
+  const created = useLocation().state?.created === true
   const { data: purchase, error, loading, refetch } = usePurchase(id)
 
   // Inexistente, de outro usuário (404) ou id inválido (400): para a pessoa é o mesmo.
@@ -79,6 +81,12 @@ export default function PurchaseDetailPage() {
       <h1 className="font-display text-titulo-pagina text-primaria-forte">
         {notFound ? 'Compra não encontrada' : 'Detalhe da compra'}
       </h1>
+
+      {created && (
+        <p role="status" className="rounded bg-sucesso-fundo p-sm text-texto">
+          Compra registrada com sucesso.
+        </p>
+      )}
 
       {loading && (
         <p role="status" className="text-corpo text-texto-suave">

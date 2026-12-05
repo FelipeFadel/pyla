@@ -44,7 +44,7 @@
   - Teste primeiro: digitar parte do nome lista as sugestões; escolher uma esconde a categoria e o item guarda o `productId`; busca com erro não impede o produto novo. Falha porque não há busca.
   - Arquivos previstos: `features/purchases/{api,components}/`
 
-- [ ] **Tarefa 6 — Confirmar a compra**
+- [x] **Tarefa 6 — Confirmar a compra**
   - Cobre: CA7 (envio e diferença de caixa), CA9 (gravar e abrir o detalhe), CA10
   - Teste primeiro: o corpo do `POST /purchases` tem centavos, unidades da API e omite loja e total vazios; abre o detalhe com aviso de sucesso; dois cliques geram um envio. Falha porque não há confirmação.
   - Arquivos previstos: `features/purchases/{api,components,pages}/`

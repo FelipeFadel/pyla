@@ -1,4 +1,5 @@
 import { request } from '../../../shared/http'
+import type { DraftItem } from '../draftItem'
 
 // Compra como o GET /purchases a resume: data em AAAA-MM-DD e total em centavos.
 export interface PurchaseSummary {
@@ -62,4 +63,39 @@ export interface ProductSummary {
 // Produtos da pessoa cujo nome contém o termo, em ordem alfabética (até 20).
 export function searchProducts(term: string) {
   return request<ProductSummary[]>(`/products?search=${encodeURIComponent(term)}`)
+}
+
+export interface NewPurchase {
+  date: string
+  storeName: string
+  // Ausente quando a pessoa não informou o total.
+  paidTotalCents?: number
+  items: DraftItem[]
+}
+
+// Produto registrado vai só pelo id: a API recusa productId junto de name e categoryId.
+function toItemBody(item: DraftItem) {
+  return {
+    ...(item.productId
+      ? { productId: item.productId }
+      : { name: item.name, categoryId: item.categoryId }),
+    quantity: item.quantityMillis / 1000,
+    packageSize: item.packageSizeMillis / 1000,
+    unit: item.unit,
+    fullPriceCents: item.fullPriceCents,
+    discountCents: item.discountCents,
+  }
+}
+
+export function createPurchase({ date, storeName, paidTotalCents, items }: NewPurchase) {
+  return request<PurchaseDetail>('/purchases', {
+    method: 'POST',
+    // Chave undefined não entra no JSON: loja e total em branco são omitidos.
+    body: {
+      date,
+      storeName: storeName.trim() || undefined,
+      paidTotalCents,
+      items: items.map(toItemBody),
+    },
+  })
 }

@@ -5,13 +5,12 @@ import { decimal, UNIT_LABELS } from '../units'
 
 interface DraftItemListProps {
   items: DraftItem[]
+  sumCents: number
   onEdit: (item: DraftItem) => void
   onRemove: (item: DraftItem) => void
 }
 
-export default function DraftItemList({ items, onEdit, onRemove }: DraftItemListProps) {
-  const sumCents = items.reduce((total, item) => total + itemValueCents(item), 0)
-
+export default function DraftItemList({ items, sumCents, onEdit, onRemove }: DraftItemListProps) {
   return (
     <section className="flex flex-col gap-xs">
       <h2 className="text-titulo-card font-bold text-texto">Itens lançados</h2>
