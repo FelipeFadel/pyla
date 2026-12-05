@@ -64,7 +64,7 @@
   - Teste primeiro: cada alteração grava a cópia na chave do usuário, sem chamar a API; outro usuário não a altera; com `localStorage` lançando erro o registro funciona; confirmar apaga a cópia. Falha porque nada é gravado.
   - Arquivos previstos: `features/purchases/{components,pages}/`
 
-- [ ] **Tarefa 10 — Retomar ou descartar a compra guardada**
+- [x] **Tarefa 10 — Retomar ou descartar a compra guardada**
   - Cobre: CA14, CA15
   - Teste primeiro: com cópia de até 7 dias a tela pergunta; retomar restaura e descartar apaga; cópia vencida ou ilegível é apagada sem perguntar. Falha porque a tela abre sempre em branco.
   - Arquivos previstos: `features/purchases/{components,pages}/`

@@ -7,11 +7,17 @@ import { useCreatePurchase } from '../api/useCreatePurchase'
 import CheckoutForm from '../components/CheckoutForm'
 import DraftItemList from '../components/DraftItemList'
 import ItemForm from '../components/ItemForm'
+import ResumePrompt from '../components/ResumePrompt'
 import type { DraftItem } from '../draftItem'
 import { EMPTY_ITEM_FIELDS, toItemFields, type ItemFields } from '../itemForm'
 import { itemValueCents, parseCents } from '../itemValues'
 import { placeFailure, type SendFailure, type SentForm } from './placeFailure'
-import { discardPurchaseCopy, savePurchaseCopy } from './purchaseCopy'
+import {
+  discardPurchaseCopy,
+  loadPurchaseCopy,
+  removePurchaseCopy,
+  savePurchaseCopy,
+} from './purchaseCopy'
 
 interface Checkout {
   date: string
@@ -47,15 +53,18 @@ export default function NewPurchasePage() {
   const navigate = useNavigate()
   // A sessão vem do RequireSession pelo Outlet context; só o id interessa aqui.
   const { id: userId } = useOutletContext<{ id: string }>()
-  const [blank] = useState<SentForm>(() => ({
+  // O formulário como foi aberto, em branco ou retomado: sem alteração, nada é gravado.
+  const [opened, setOpened] = useState<SentForm>(() => ({
     date: todayInSaoPaulo(),
     storeName: '',
     items: [],
     paidTotal: '',
   }))
-  const [form, setForm] = useState(blank)
+  const [form, setForm] = useState(opened)
   const { date, storeName, items, paidTotal } = form
-  // A última cópia que este formulário gravou.
+  // A cópia guardada que ainda espera a pessoa decidir.
+  const [kept, setKept] = useState(() => loadPurchaseCopy(userId))
+  // A última cópia que este formulário gravou ou retomou.
   const copyRef = useRef<string>(undefined)
   const [confirmedWhileEditing, setConfirmedWhileEditing] = useState(false)
   // As mensagens só aparecem depois da primeira tentativa de confirmar.
@@ -80,10 +89,23 @@ export default function NewPurchasePage() {
   const dateError = errors.date ?? refusal.date
 
   useEffect(() => {
-    // Aberto sem alterações não grava, para não sobrescrever a cópia anterior.
-    if (form === blank) return
+    // Gravar sem alteração renovaria o prazo da cópia.
+    if (form === opened) return
     copyRef.current = savePurchaseCopy(userId, form) ?? copyRef.current
-  }, [userId, form, blank])
+  }, [userId, form, opened])
+
+  function resumeCopy() {
+    if (!kept) return
+    copyRef.current = kept.raw
+    setOpened(kept.form)
+    setForm(kept.form)
+    setKept(undefined)
+  }
+
+  function discardCopy() {
+    removePurchaseCopy(userId)
+    setKept(undefined)
+  }
 
   function change(part: Partial<SentForm>) {
     setForm((current) => ({ ...current, ...part }))
@@ -140,9 +162,23 @@ export default function NewPurchasePage() {
     if (editing?.id === id) stopEditing()
   }
 
+  const title = (
+    <h1 className="font-display text-titulo-pagina text-primaria-forte">Registrar compra</h1>
+  )
+
+  // Sem o formulário na tela, nada sobrescreve a cópia antes da resposta.
+  if (kept) {
+    return (
+      <main className="mx-auto flex max-w-formulario flex-col gap-md p-sm pt-xl">
+        {title}
+        <ResumePrompt onResume={resumeCopy} onDiscard={discardCopy} />
+      </main>
+    )
+  }
+
   return (
     <main className="mx-auto flex max-w-formulario flex-col gap-md p-sm pt-xl">
-      <h1 className="font-display text-titulo-pagina text-primaria-forte">Registrar compra</h1>
+      {title}
 
       {refusal.uncertain && (
         <div role="alert" className="flex flex-col gap-xs rounded bg-perigo-fundo p-sm text-perigo">

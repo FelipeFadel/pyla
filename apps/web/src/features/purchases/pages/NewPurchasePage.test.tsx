@@ -1038,13 +1038,10 @@ describe('Guardar o formulário no navegador', () => {
     expect(callsTo(fetchMock, /\/purchases/)).toHaveLength(0)
   })
 
-  it('aberto sem alterações, não grava nem sobrescreve a cópia que existe', async () => {
-    const previous = JSON.stringify({ savedAt: 1, form: { storeName: 'Antiga' } })
-    localStorage.setItem(KEY, previous)
-
+  it('aberto sem alterações, não grava nada', async () => {
     await openForm()
 
-    expect(localStorage.getItem(KEY)).toBe(previous)
+    expect(localStorage.getItem(KEY)).toBeNull()
   })
 
   it('não mostra, não altera e não apaga a cópia de outro usuário', async () => {
@@ -1126,10 +1123,193 @@ describe('Guardar o formulário no navegador', () => {
 
     await act(() => router.navigate('/'))
     await act(() => router.navigate('/compras/nova'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
     await screen.findByRole('option', { name: 'Mercearia' })
     typeStore('Outra compra')
     await act(async () => answer(saved()))
 
     expect(storedCopy().form.storeName).toBe('Outra compra')
+  })
+})
+
+const DAY = 24 * 60 * 60 * 1000
+const NOW = Date.parse('2026-12-05T15:00:00Z')
+
+const keptItem = {
+  id: 7,
+  name: 'Arroz',
+  categoryId: 'c2',
+  categoryName: 'Mercearia',
+  quantityMillis: 2000,
+  packageSizeMillis: 5000,
+  unit: 'KG',
+  fullPriceCents: 1000,
+  discountCents: 0,
+}
+
+const keptForm = {
+  date: '2026-12-01',
+  storeName: 'Mercado Bom',
+  paidTotal: '18,50',
+  items: [keptItem],
+}
+
+describe('Retomar ou descartar a compra guardada', () => {
+  function keep(form: unknown = keptForm, age = DAY) {
+    const copy = JSON.stringify({ savedAt: NOW - age, form })
+    localStorage.setItem(KEY, copy)
+    return copy
+  }
+
+  function open(post?: () => Response | Promise<Response>) {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(NOW))
+    const fetchMock = stubSave(post)
+    renderForm()
+    return fetchMock
+  }
+
+  const question = () => screen.findByRole('region', { name: 'Retomar compra em andamento?' })
+
+  const noQuestion = () =>
+    expect(screen.queryByRole('button', { name: 'Retomar' })).not.toBeInTheDocument()
+
+  async function resume() {
+    await question()
+    fireEvent.click(button('Retomar'))
+    await screen.findByRole('option', { name: 'Mercearia' })
+  }
+
+  async function expectBlank() {
+    await screen.findByRole('option', { name: 'Mercearia' })
+    noQuestion()
+    expect(dateField()).toHaveValue('2026-12-05')
+    expect(screen.getByLabelText('Loja (opcional)')).toHaveValue('')
+    expect(paidTotal()).toHaveValue('')
+    expect(screen.getByText('Nenhum item na lista.')).toBeInTheDocument()
+  }
+
+  it.each([
+    ['de um dia', DAY],
+    ['de exatamente 7 dias', 7 * DAY],
+  ])('com cópia %s pergunta antes de mostrar o formulário, sem alterá-la', async (_case, age) => {
+    const copy = keep(keptForm, age)
+    open()
+
+    const prompt = await question()
+
+    expect(within(prompt).getByRole('button', { name: 'Retomar' })).toBeInTheDocument()
+    expect(within(prompt).getByRole('button', { name: 'Descartar' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Loja (opcional)')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirmar compra' })).not.toBeInTheDocument()
+    expect(localStorage.getItem(KEY)).toBe(copy)
+  })
+
+  it('retomar restaura o formulário como estava, sem renovar o prazo da cópia', async () => {
+    const copy = keep()
+    open()
+
+    await resume()
+
+    noQuestion()
+    expect(dateField()).toHaveValue('2026-12-01')
+    expect(screen.getByLabelText('Loja (opcional)')).toHaveValue('Mercado Bom')
+    expect(paidTotal()).toHaveValue('18,50')
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0]).toHaveTextContent('Arroz')
+    expect(sum()).toHaveTextContent(/R\$\s20,00/)
+    expect(localStorage.getItem(KEY)).toBe(copy)
+  })
+
+  it('nos itens retomados dá para inserir, editar e remover, e a cópia acompanha', async () => {
+    keep()
+    open()
+    await resume()
+
+    await fillItem({ name: 'Leite' })
+    submit()
+    fireEvent.click(button('Editar Leite'))
+    fireEvent.change(field('quantity'), { target: { value: '3' } })
+    submit('Salvar item')
+    fireEvent.click(button('Remover Arroz'))
+
+    expect(rows()).toHaveLength(1)
+    expect(sum()).toHaveTextContent(/R\$\s30,00/)
+    expect(storedCopy().savedAt).toBe(NOW)
+    expect(storedCopy().form.items).toEqual([
+      expect.objectContaining({ id: 8, name: 'Leite', quantityMillis: 3000 }),
+    ])
+  })
+
+  it('retomada e confirmada sem alteração, a compra apaga a cópia', async () => {
+    keep()
+    const fetchMock = open()
+    await resume()
+
+    confirm()
+
+    await screen.findByRole('heading', { name: 'Detalhe da compra' })
+    expect(sentBody(fetchMock)).toMatchObject({ storeName: 'Mercado Bom', paidTotalCents: 1850 })
+    expect(localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('descartar apaga a cópia e abre em branco', async () => {
+    keep()
+    open()
+    await question()
+
+    fireEvent.click(button('Descartar'))
+
+    await expectBlank()
+    expect(localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it.each<[string, Partial<typeof keptForm>]>([
+    ['só a loja', { items: [], paidTotal: '' }],
+    ['só o total pago', { items: [], storeName: '' }],
+  ])('também pergunta quando a cópia tem %s', async (_case, part) => {
+    keep({ ...keptForm, ...part })
+    open()
+
+    expect(await question()).toBeInTheDocument()
+  })
+
+  const broken = (form: unknown) => JSON.stringify({ savedAt: NOW, form })
+  const brokenItem = (part: object) => broken({ ...keptForm, items: [{ ...keptItem, ...part }] })
+
+  it.each([
+    [
+      'vencida há mais de 7 dias',
+      JSON.stringify({ savedAt: NOW - 7 * DAY - 1, form: keptForm }),
+    ],
+    ['sem item, loja nem total', broken({ ...keptForm, items: [], storeName: ' ', paidTotal: '' })],
+    ['que não é JSON', '{"savedAt":'],
+    ['nula', 'null'],
+    ['sem data de gravação', JSON.stringify({ form: keptForm })],
+    ['sem formulário', JSON.stringify({ savedAt: NOW })],
+    ['com loja que não é texto', broken({ ...keptForm, storeName: 3 })],
+    ['com itens que não são lista', broken({ ...keptForm, items: {} })],
+    ['com item nulo', broken({ ...keptForm, items: [null] })],
+    ['com item sem nome', brokenItem({ name: undefined })],
+    ['com valor que não é inteiro', brokenItem({ fullPriceCents: '1000' })],
+    ['com unidade desconhecida', brokenItem({ unit: 'ARROBA' })],
+    ['com produto inválido', brokenItem({ productId: 1 })],
+    ['com ids repetidos', broken({ ...keptForm, items: [keptItem, keptItem] })],
+  ])('apaga sem perguntar a cópia %s', async (_case, copy) => {
+    localStorage.setItem(KEY, copy)
+    open()
+
+    await expectBlank()
+    expect(localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('não oferece a cópia de outro usuário', async () => {
+    const other = keep()
+    localStorage.removeItem(KEY)
+    localStorage.setItem('pyla:compra:u2', other)
+    open()
+
+    await expectBlank()
+    expect(localStorage.getItem('pyla:compra:u2')).toBe(other)
   })
 })
