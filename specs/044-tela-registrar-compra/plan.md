@@ -59,7 +59,7 @@
   - Teste primeiro: 400 com `details` mostra a mensagem no campo ou item e mantém o formulário; 404 mostra no topo; falha de rede e 500 avisam que a compra pode ter sido salva, com link para a lista. Falha porque os erros não são tratados.
   - Arquivos previstos: `features/purchases/{components,pages}/`
 
-- [ ] **Tarefa 9 — Guardar o formulário no navegador**
+- [x] **Tarefa 9 — Guardar o formulário no navegador**
   - Cobre: CA13, CA16, CA17, CA9 (apagar a cópia)
   - Teste primeiro: cada alteração grava a cópia na chave do usuário, sem chamar a API; outro usuário não a altera; com `localStorage` lançando erro o registro funciona; confirmar apaga a cópia. Falha porque nada é gravado.
   - Arquivos previstos: `features/purchases/{components,pages}/`

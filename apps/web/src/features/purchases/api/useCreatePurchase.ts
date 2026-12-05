@@ -15,12 +15,17 @@ export function useCreatePurchase() {
   }, [])
 
   // Devolve undefined quando já há um envio em andamento ou a tela já foi deixada.
-  async function create(purchase: NewPurchase): Promise<PurchaseDetail | undefined> {
+  // onCreated roda sempre que a compra é gravada, mesmo sem a tela.
+  async function create(
+    purchase: NewPurchase,
+    onCreated?: () => void,
+  ): Promise<PurchaseDetail | undefined> {
     if (sendingRef.current) return undefined
     sendingRef.current = true
     setSending(true)
     try {
       const created = await createPurchase(purchase)
+      onCreated?.()
       return mountedRef.current ? created : undefined
     } finally {
       sendingRef.current = false

@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useOutletContext } from 'react-router'
 import { TextField } from '../../../shared/form'
 import { formatMoney, todayInSaoPaulo } from '../../../shared/format'
 import { useCategories } from '../api/useCategories'
@@ -10,7 +10,8 @@ import ItemForm from '../components/ItemForm'
 import type { DraftItem } from '../draftItem'
 import { EMPTY_ITEM_FIELDS, toItemFields, type ItemFields } from '../itemForm'
 import { itemValueCents, parseCents } from '../itemValues'
-import { placeFailure, type SendFailure } from './placeFailure'
+import { placeFailure, type SendFailure, type SentForm } from './placeFailure'
+import { discardPurchaseCopy, savePurchaseCopy } from './purchaseCopy'
 
 interface Checkout {
   date: string
@@ -44,10 +45,18 @@ export default function NewPurchasePage() {
   const categories = useCategories()
   const { create, sending } = useCreatePurchase()
   const navigate = useNavigate()
-  const [date, setDate] = useState(() => todayInSaoPaulo())
-  const [storeName, setStoreName] = useState('')
-  const [items, setItems] = useState<DraftItem[]>([])
-  const [paidTotal, setPaidTotal] = useState('')
+  // A sessão vem do RequireSession pelo Outlet context; só o id interessa aqui.
+  const { id: userId } = useOutletContext<{ id: string }>()
+  const [blank] = useState<SentForm>(() => ({
+    date: todayInSaoPaulo(),
+    storeName: '',
+    items: [],
+    paidTotal: '',
+  }))
+  const [form, setForm] = useState(blank)
+  const { date, storeName, items, paidTotal } = form
+  // A última cópia que este formulário gravou.
+  const copyRef = useRef<string>(undefined)
   const [confirmedWhileEditing, setConfirmedWhileEditing] = useState(false)
   // As mensagens só aparecem depois da primeira tentativa de confirmar.
   const [tried, setTried] = useState(false)
@@ -70,6 +79,20 @@ export default function NewPurchasePage() {
   const refusal = placeFailure(failure, { date, storeName, paidTotal, items })
   const dateError = errors.date ?? refusal.date
 
+  useEffect(() => {
+    // Aberto sem alterações não grava, para não sobrescrever a cópia anterior.
+    if (form === blank) return
+    copyRef.current = savePurchaseCopy(userId, form) ?? copyRef.current
+  }, [userId, form, blank])
+
+  function change(part: Partial<SentForm>) {
+    setForm((current) => ({ ...current, ...part }))
+  }
+
+  function changeItems(update: (items: DraftItem[]) => DraftItem[]) {
+    setForm((current) => ({ ...current, items: update(current.items) }))
+  }
+
   function stopEditing() {
     setEditing(undefined)
     setConfirmedWhileEditing(false)
@@ -85,7 +108,9 @@ export default function NewPurchasePage() {
     }
     if (Object.keys(problems).length > 0) return
     try {
-      const purchase = await create({ date, storeName, paidTotalCents, items })
+      const purchase = await create({ date, storeName, paidTotalCents, items }, () =>
+        discardPurchaseCopy(userId, copyRef.current),
+      )
       if (purchase) {
         navigate(`/compras/${purchase.id}`, { replace: true, state: { created: true } })
       }
@@ -97,13 +122,13 @@ export default function NewPurchasePage() {
 
   function submitItem(item: Omit<DraftItem, 'id'>) {
     if (editing) {
-      setItems((current) =>
+      changeItems((current) =>
         current.map((other) => (other.id === editing.id ? { ...item, id: editing.id } : other)),
       )
       stopEditing()
       return
     }
-    setItems((current) => [
+    changeItems((current) => [
       ...current,
       { ...item, id: Math.max(0, ...current.map((other) => other.id)) + 1 },
     ])
@@ -111,7 +136,7 @@ export default function NewPurchasePage() {
   }
 
   function removeItem({ id }: DraftItem) {
-    setItems((current) => current.filter((item) => item.id !== id))
+    changeItems((current) => current.filter((item) => item.id !== id))
     if (editing?.id === id) stopEditing()
   }
 
@@ -139,14 +164,14 @@ export default function NewPurchasePage() {
           label="Data da compra"
           type="date"
           value={date}
-          onChange={setDate}
+          onChange={(date) => change({ date })}
           errors={dateError ? [dateError] : []}
         />
         <TextField
           id="purchase-store"
           label="Loja (opcional)"
           value={storeName}
-          onChange={setStoreName}
+          onChange={(storeName) => change({ storeName })}
           errors={refusal.storeName ? [refusal.storeName] : []}
         />
       </div>
@@ -180,7 +205,7 @@ export default function NewPurchasePage() {
         paidTotal={paidTotal}
         paidTotalCents={paidTotalCents}
         paidTotalError={errors.paidTotal ?? refusal.paidTotal}
-        onPaidTotalChange={setPaidTotal}
+        onPaidTotalChange={(paidTotal) => change({ paidTotal })}
         blockedReason={
           confirmedWhileEditing
             ? 'Salve ou cancele a edição do item antes de confirmar.'

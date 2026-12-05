@@ -8,6 +8,8 @@ import { jsonResponse, stubFetch } from '../../auth/pages/testHelpers'
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 // Entra pelas rotas da aplicação: cobre a rota /compras/nova e a proteção de sessão.
@@ -973,5 +975,161 @@ describe('Recusa e falha do envio', () => {
     // Nova tentativa continua possível.
     confirm()
     await vi.waitFor(() => expect(posts(fetchMock)).toHaveLength(2))
+  })
+})
+
+const KEY = 'pyla:compra:u1'
+
+const storedCopy = () => JSON.parse(localStorage.getItem(KEY) ?? 'null')
+
+const typeStore = (value: string) =>
+  fireEvent.change(screen.getByLabelText('Loja (opcional)'), { target: { value } })
+
+describe('Guardar o formulário no navegador', () => {
+  async function openForm(post?: () => Response | Promise<Response>) {
+    const fetchMock = stubSave(post)
+    const router = createMemoryRouter(routes, { initialEntries: ['/compras/nova'] })
+    render(<RouterProvider router={router} />)
+    await screen.findByRole('option', { name: 'Mercearia' })
+    return { fetchMock, router }
+  }
+
+  it('grava a cada alteração na chave do usuário, sem enviar nada à API', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-05T15:00:00Z'))
+    const { fetchMock, router } = await openForm()
+
+    typeStore('Mercado Bom')
+    expect(storedCopy()).toEqual({
+      savedAt: Date.parse('2026-12-05T15:00:00Z'),
+      form: { date: '2026-12-05', storeName: 'Mercado Bom', paidTotal: '', items: [] },
+    })
+
+    vi.setSystemTime(new Date('2026-12-05T15:01:00Z'))
+    typeDate('2026-12-01')
+    expect(storedCopy()).toMatchObject({
+      savedAt: Date.parse('2026-12-05T15:01:00Z'),
+      form: { date: '2026-12-01' },
+    })
+
+    typePaidTotal('18,5')
+    expect(storedCopy().form.paidTotal).toBe('18,5')
+
+    await insertRiceBag()
+    expect(storedCopy().form.items).toEqual([
+      expect.objectContaining({ name: 'Arroz', quantityMillis: 2000, fullPriceCents: 1000 }),
+    ])
+
+    fireEvent.click(button('Editar Arroz'))
+    fireEvent.change(field('quantity'), { target: { value: '3' } })
+    submit('Salvar item')
+    expect(storedCopy().form.items[0].quantityMillis).toBe(3000)
+
+    fireEvent.click(button('Remover Arroz'))
+    expect(storedCopy().form.items).toEqual([])
+
+    // Voltar ao que era também é alteração.
+    typeStore('')
+    expect(storedCopy().form.storeName).toBe('')
+
+    // Sair da tela não apaga o que foi guardado.
+    await act(() => router.navigate('/'))
+    expect(storedCopy().form.paidTotal).toBe('18,5')
+    expect(callsTo(fetchMock, /\/purchases/)).toHaveLength(0)
+  })
+
+  it('aberto sem alterações, não grava nem sobrescreve a cópia que existe', async () => {
+    const previous = JSON.stringify({ savedAt: 1, form: { storeName: 'Antiga' } })
+    localStorage.setItem(KEY, previous)
+
+    await openForm()
+
+    expect(localStorage.getItem(KEY)).toBe(previous)
+  })
+
+  it('não mostra, não altera e não apaga a cópia de outro usuário', async () => {
+    const other = JSON.stringify({ savedAt: 1, form: { storeName: 'De outra pessoa' } })
+    localStorage.setItem('pyla:compra:u2', other)
+    await openForm()
+    expect(screen.getByLabelText('Loja (opcional)')).toHaveValue('')
+
+    await insertRiceBag()
+    confirm()
+
+    await screen.findByRole('heading', { name: 'Detalhe da compra' })
+    expect(localStorage.getItem('pyla:compra:u2')).toBe(other)
+  })
+
+  it('com o navegador recusando guardar dados, registra a compra normalmente', async () => {
+    const denied = () => {
+      throw new DOMException('negado', 'SecurityError')
+    }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(denied)
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(denied)
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(denied)
+    const { fetchMock } = await openForm()
+    await insertRiceBag()
+
+    confirm()
+
+    expect(await screen.findByRole('heading', { name: 'Detalhe da compra' })).toBeInTheDocument()
+    expect(posts(fetchMock)).toHaveLength(1)
+    expect(write).toHaveBeenCalled()
+  })
+
+  it('apaga a cópia quando a compra é gravada, e só então', async () => {
+    let answer: (response: Response) => void = () => {}
+    await openForm(() => new Promise<Response>((resolve) => (answer = resolve)))
+    await insertRiceBag()
+
+    confirm()
+    expect(storedCopy().form.items).toHaveLength(1)
+    // Alteração feita durante o envio não impede a limpeza.
+    typeStore('Mercado Bom')
+
+    await act(async () => answer(saved()))
+    await screen.findByRole('heading', { name: 'Detalhe da compra' })
+    expect(localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('mantém a cópia quando o envio falha', async () => {
+    await openForm(refused(500, 'Erro interno do servidor.'))
+    await insertRiceBag()
+
+    confirm()
+
+    await screen.findByRole('alert')
+    expect(storedCopy().form.items).toHaveLength(1)
+  })
+
+  it('apaga a cópia da compra gravada depois de a pessoa sair da tela', async () => {
+    let answer: (response: Response) => void = () => {}
+    const { router } = await openForm(
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    )
+    await insertRiceBag()
+    confirm()
+
+    await act(() => router.navigate('/'))
+    await act(async () => answer(saved()))
+
+    expect(localStorage.getItem(KEY)).toBeNull()
+  })
+
+  it('a resposta atrasada não apaga a cópia de um formulário começado depois', async () => {
+    let answer: (response: Response) => void = () => {}
+    const { router } = await openForm(
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    )
+    await insertRiceBag()
+    confirm()
+
+    await act(() => router.navigate('/'))
+    await act(() => router.navigate('/compras/nova'))
+    await screen.findByRole('option', { name: 'Mercearia' })
+    typeStore('Outra compra')
+    await act(async () => answer(saved()))
+
+    expect(storedCopy().form.storeName).toBe('Outra compra')
   })
 })
