@@ -6,11 +6,19 @@ import { decimal, UNIT_LABELS } from '../units'
 interface DraftItemListProps {
   items: DraftItem[]
   sumCents: number
+  // Mensagem de cada item que a API recusou.
+  errors: Map<DraftItem, string>
   onEdit: (item: DraftItem) => void
   onRemove: (item: DraftItem) => void
 }
 
-export default function DraftItemList({ items, sumCents, onEdit, onRemove }: DraftItemListProps) {
+export default function DraftItemList({
+  items,
+  sumCents,
+  errors,
+  onEdit,
+  onRemove,
+}: DraftItemListProps) {
   return (
     <section className="flex flex-col gap-xs">
       <h2 className="text-titulo-card font-bold text-texto">Itens lançados</h2>
@@ -20,7 +28,11 @@ export default function DraftItemList({ items, sumCents, onEdit, onRemove }: Dra
       ) : (
         <ul aria-label="Itens da compra" className="flex flex-col gap-xs">
           {items.map((item) => (
-            <li key={item.id} className="flex flex-col gap-xs rounded bg-superficie p-sm shadow-card">
+            <li
+              key={item.id}
+              aria-describedby={errors.has(item) ? `item-${item.id}-erro` : undefined}
+              className="flex flex-col gap-xs rounded bg-superficie p-sm shadow-card"
+            >
               <div className="flex flex-col gap-xxs">
                 <h3 className="break-words font-bold text-texto">{item.name}</h3>
                 <p className="text-legenda text-texto-suave">{item.categoryName}</p>
@@ -28,6 +40,15 @@ export default function DraftItemList({ items, sumCents, onEdit, onRemove }: Dra
                   {`${decimal.format(item.quantityMillis / 1000)} × ${decimal.format(item.packageSizeMillis / 1000)} ${UNIT_LABELS[item.unit]} · preço cheio ${formatMoney(item.fullPriceCents)} · desconto ${formatMoney(item.discountCents)}`}
                 </p>
               </div>
+              {errors.has(item) && (
+                <p
+                  id={`item-${item.id}-erro`}
+                  role="alert"
+                  className="rounded bg-perigo-fundo p-xs text-legenda text-perigo"
+                >
+                  {errors.get(item)}
+                </p>
+              )}
               <div role="group" aria-label="Subtotal" className="flex justify-between gap-sm">
                 <span className="text-texto-suave">Subtotal</span>
                 <span className="font-semibold tabular-nums">

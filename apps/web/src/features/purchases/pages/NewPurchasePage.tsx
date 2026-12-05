@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { TextField } from '../../../shared/form'
 import { formatMoney, todayInSaoPaulo } from '../../../shared/format'
 import { useCategories } from '../api/useCategories'
@@ -10,6 +10,7 @@ import ItemForm from '../components/ItemForm'
 import type { DraftItem } from '../draftItem'
 import { EMPTY_ITEM_FIELDS, toItemFields, type ItemFields } from '../itemForm'
 import { itemValueCents, parseCents } from '../itemValues'
+import { placeFailure, type SendFailure } from './placeFailure'
 
 interface Checkout {
   date: string
@@ -50,6 +51,7 @@ export default function NewPurchasePage() {
   const [confirmedWhileEditing, setConfirmedWhileEditing] = useState(false)
   // As mensagens só aparecem depois da primeira tentativa de confirmar.
   const [tried, setTried] = useState(false)
+  const [failure, setFailure] = useState<SendFailure>()
   // O item novo e o item em edição ficam separados: editar não apaga o que estava sendo digitado.
   const [newFields, setNewFields] = useState(EMPTY_ITEM_FIELDS)
   const [editing, setEditing] = useState<{ id: number; fields: ItemFields }>()
@@ -65,6 +67,8 @@ export default function NewPurchasePage() {
     sumCents,
   })
   const errors = tried ? problems : {}
+  const refusal = placeFailure(failure, { date, storeName, paidTotal, items })
+  const dateError = errors.date ?? refusal.date
 
   function stopEditing() {
     setEditing(undefined)
@@ -73,15 +77,21 @@ export default function NewPurchasePage() {
 
   async function confirmPurchase() {
     setTried(true)
+    setFailure(undefined)
     // Enviar agora levaria a versão antiga do item e perderia o que está sendo digitado.
     if (editing) {
       setConfirmedWhileEditing(true)
       return
     }
     if (Object.keys(problems).length > 0) return
-    const purchase = await create({ date, storeName, paidTotalCents, items })
-    if (purchase) {
-      navigate(`/compras/${purchase.id}`, { replace: true, state: { created: true } })
+    try {
+      const purchase = await create({ date, storeName, paidTotalCents, items })
+      if (purchase) {
+        navigate(`/compras/${purchase.id}`, { replace: true, state: { created: true } })
+      }
+    } catch (error) {
+      // Nada é limpo: o formulário fica como está, com o aviso.
+      setFailure({ error, sent: { date, storeName, paidTotal, items } })
     }
   }
 
@@ -109,6 +119,20 @@ export default function NewPurchasePage() {
     <main className="mx-auto flex max-w-formulario flex-col gap-md p-sm pt-xl">
       <h1 className="font-display text-titulo-pagina text-primaria-forte">Registrar compra</h1>
 
+      {refusal.uncertain && (
+        <div role="alert" className="flex flex-col gap-xs rounded bg-perigo-fundo p-sm text-perigo">
+          <p>A compra pode ou não ter sido salva. Confira a lista de compras antes de reenviar.</p>
+          <Link to="/compras" className="font-semibold underline">
+            Ver minhas compras
+          </Link>
+        </div>
+      )}
+      {refusal.top && (
+        <p role="alert" className="rounded bg-perigo-fundo p-sm text-perigo">
+          {refusal.top}
+        </p>
+      )}
+
       <div className="flex flex-col gap-sm rounded bg-superficie p-sm shadow-card">
         <TextField
           id="purchase-date"
@@ -116,19 +140,21 @@ export default function NewPurchasePage() {
           type="date"
           value={date}
           onChange={setDate}
-          errors={errors.date ? [errors.date] : []}
+          errors={dateError ? [dateError] : []}
         />
         <TextField
           id="purchase-store"
           label="Loja (opcional)"
           value={storeName}
           onChange={setStoreName}
+          errors={refusal.storeName ? [refusal.storeName] : []}
         />
       </div>
 
       <DraftItemList
         items={items}
         sumCents={sumCents}
+        errors={refusal.items}
         onEdit={(item) => setEditing({ id: item.id, fields: toItemFields(item) })}
         onRemove={removeItem}
       />
@@ -153,7 +179,7 @@ export default function NewPurchasePage() {
         sumCents={sumCents}
         paidTotal={paidTotal}
         paidTotalCents={paidTotalCents}
-        paidTotalError={errors.paidTotal}
+        paidTotalError={errors.paidTotal ?? refusal.paidTotal}
         onPaidTotalChange={setPaidTotal}
         blockedReason={
           confirmedWhileEditing

@@ -860,3 +860,118 @@ describe('Barrar a compra inválida antes do envio', () => {
     expect(posts(fetchMock)).toHaveLength(0)
   })
 })
+
+const refused = (status: number, message: string, details?: Array<[string, string]>) => () =>
+  jsonResponse(status, {
+    statusCode: status,
+    message,
+    details: details?.map(([name, text]) => ({ field: name, messages: [text] })),
+  })
+
+describe('Recusa e falha do envio', () => {
+  const store = () => screen.getByLabelText('Loja (opcional)')
+
+  // Duas linhas, loja e total preenchidos: o que não pode se perder.
+  async function fillPurchase() {
+    renderForm()
+    await insertRiceBag()
+    await fillItem({ name: 'Leite', category: 'c1' })
+    submit()
+    fireEvent.change(store(), { target: { value: 'Mercado Bom' } })
+    typePaidTotal('30,00')
+  }
+
+  function expectFormKept() {
+    expect(store()).toHaveValue('Mercado Bom')
+    expect(paidTotal()).toHaveValue('30,00')
+    expect(rows()).toHaveLength(2)
+    expect(button('Confirmar compra')).toBeEnabled()
+  }
+
+  it('no 400 mostra cada mensagem no campo ou item indicado e mantém o formulário', async () => {
+    stubSave(
+      refused(400, 'Dados inválidos.', [
+        ['date', 'Data recusada.'],
+        ['storeName', 'Loja recusada.'],
+        ['paidTotalCents', 'Total recusado.'],
+        ['items.1.categoryId', 'Categoria recusada.'],
+        ['items.1.quantity', 'Quantidade recusada.'],
+      ]),
+    )
+    await fillPurchase()
+
+    confirm()
+
+    await vi.waitFor(() => expect(dateField()).toHaveAccessibleDescription('Data recusada.'))
+    expect(store()).toHaveAccessibleDescription('Loja recusada.')
+    expect(paidTotal()).toHaveAccessibleDescription('Total recusado.')
+    const [first, second] = rows()
+    expect(second).toHaveAccessibleDescription('Categoria recusada. Quantidade recusada.')
+    expect(within(second).getByRole('alert')).toBeInTheDocument()
+    expect(first).not.toHaveTextContent('recusada')
+    // Tudo tem lugar: não há mensagem no topo.
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expectFormKept()
+
+    // Corrigido o campo, a mensagem dele sai.
+    typeDate('2026-12-01')
+    expect(dateField()).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  it('a mensagem acompanha o item enviado, não a posição na lista', async () => {
+    stubSave(refused(400, 'Dados inválidos.', [['items.1.name', 'Nome recusado.']]))
+    await fillPurchase()
+    confirm()
+    await screen.findByText('Nome recusado.')
+
+    fireEvent.click(button('Remover Arroz'))
+    expect(rows()[0]).toHaveTextContent('Nome recusado.')
+
+    // Removido o item recusado, o que entra no lugar dele não herda a mensagem.
+    fireEvent.click(button('Remover Leite'))
+    await fillItem({ name: 'Café' })
+    submit()
+    expect(screen.queryByText('Nome recusado.')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['404 sem indicação', refused(404, 'Produto não encontrado.'), 'Produto não encontrado.'],
+    [
+      '400 com campo que a tela não tem',
+      refused(400, 'Dados inválidos.', [['items', 'Informe no máximo 100 itens.']]),
+      'Informe no máximo 100 itens.',
+    ],
+  ])('no %s mostra a mensagem no topo', async (_case, post, message) => {
+    stubSave(post)
+    await fillPurchase()
+
+    confirm()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message)
+    expect(screen.queryByRole('link', { name: 'Ver minhas compras' })).not.toBeInTheDocument()
+    expectFormKept()
+  })
+
+  it.each([
+    ['falha de rede', () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['erro 500', refused(500, 'Erro interno do servidor.')],
+  ])('na %s avisa que a compra pode ter sido salva e leva à lista', async (_case, post) => {
+    const fetchMock = stubSave(post)
+    await fillPurchase()
+
+    confirm()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('A compra pode ou não ter sido salva.')
+    expect(alert).toHaveTextContent('Confira a lista de compras antes de reenviar.')
+    expect(within(alert).getByRole('link', { name: 'Ver minhas compras' })).toHaveAttribute(
+      'href',
+      '/compras',
+    )
+    expectFormKept()
+
+    // Nova tentativa continua possível.
+    confirm()
+    await vi.waitFor(() => expect(posts(fetchMock)).toHaveLength(2))
+  })
+})

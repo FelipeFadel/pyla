@@ -54,7 +54,7 @@
   - Teste primeiro: total maior que a soma, data futura ou vazia e lista sem itens não chamam a API e mostram o que corrigir. Falha porque hoje a compra é enviada.
   - Arquivos previstos: `features/purchases/{components,pages}/`
 
-- [ ] **Tarefa 8 — Tratar a recusa e a falha do envio**
+- [x] **Tarefa 8 — Tratar a recusa e a falha do envio**
   - Cobre: CA11, CA12
   - Teste primeiro: 400 com `details` mostra a mensagem no campo ou item e mantém o formulário; 404 mostra no topo; falha de rede e 500 avisam que a compra pode ter sido salva, com link para a lista. Falha porque os erros não são tratados.
   - Arquivos previstos: `features/purchases/{components,pages}/`
