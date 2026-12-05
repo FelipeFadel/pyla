@@ -3,7 +3,13 @@ import type { DraftItem } from '../draftItem'
 import { itemValueCents } from '../itemValues'
 import { decimal, UNIT_LABELS } from '../units'
 
-export default function DraftItemList({ items }: { items: DraftItem[] }) {
+interface DraftItemListProps {
+  items: DraftItem[]
+  onEdit: (item: DraftItem) => void
+  onRemove: (item: DraftItem) => void
+}
+
+export default function DraftItemList({ items, onEdit, onRemove }: DraftItemListProps) {
   const sumCents = items.reduce((total, item) => total + itemValueCents(item), 0)
 
   return (
@@ -14,8 +20,8 @@ export default function DraftItemList({ items }: { items: DraftItem[] }) {
         <p className="text-corpo text-texto-suave">Nenhum item na lista.</p>
       ) : (
         <ul aria-label="Itens da compra" className="flex flex-col gap-xs">
-          {items.map((item, index) => (
-            <li key={index} className="flex flex-col gap-xs rounded bg-superficie p-sm shadow-card">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-col gap-xs rounded bg-superficie p-sm shadow-card">
               <div className="flex flex-col gap-xxs">
                 <h3 className="break-words font-bold text-texto">{item.name}</h3>
                 <p className="text-legenda text-texto-suave">{item.categoryName}</p>
@@ -28,6 +34,24 @@ export default function DraftItemList({ items }: { items: DraftItem[] }) {
                 <span className="font-semibold tabular-nums">
                   {formatMoney(itemValueCents(item))}
                 </span>
+              </div>
+              <div className="flex justify-end gap-xs">
+                <button
+                  type="button"
+                  aria-label={`Editar ${item.name}`}
+                  onClick={() => onEdit(item)}
+                  className="rounded bg-superficie-media px-sm py-xs font-semibold text-primaria"
+                >
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remover ${item.name}`}
+                  onClick={() => onRemove(item)}
+                  className="rounded bg-perigo-fundo px-sm py-xs font-semibold text-perigo"
+                >
+                  Remover
+                </button>
               </div>
             </li>
           ))}

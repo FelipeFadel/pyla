@@ -2,6 +2,8 @@ import type { Unit } from './api/purchasesApi'
 
 // Item já lançado no formulário e ainda não enviado. Inteiros: centavos e milésimos.
 export interface DraftItem {
+  // Identifica o item na lista; não vai para a API.
+  id: number
   name: string
   categoryId: string
   categoryName: string

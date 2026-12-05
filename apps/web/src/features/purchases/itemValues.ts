@@ -18,6 +18,15 @@ export function parseMillis(text: string) {
   return parseScaled(text, 3)
 }
 
+// O caminho de volta, para editar: o texto que parseCents e parseMillis leem.
+export function centsToText(cents: number) {
+  return (cents / 100).toFixed(2).replace('.', ',')
+}
+
+export function millisToText(millis: number) {
+  return String(millis / 1000).replace('.', ',')
+}
+
 interface PricedItem {
   fullPriceCents: number
   quantityMillis: number

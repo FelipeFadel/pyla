@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { itemValueCents, parseCents, parseMillis } from './itemValues'
+import {
+  centsToText,
+  itemValueCents,
+  millisToText,
+  parseCents,
+  parseMillis,
+} from './itemValues'
 
 describe('parseCents', () => {
   it.each([
@@ -29,6 +35,26 @@ describe('parseMillis', () => {
 
   it.each(['', 'um', '1.5', '1,0005', '-2'])('não lê %j', (text) => {
     expect(parseMillis(text)).toBeUndefined()
+  })
+})
+
+describe('texto para editar', () => {
+  it.each([
+    [850, '8,50'],
+    [7, '0,07'],
+    [123450, '1234,50'],
+  ])('escreve %i centavos como %j, sem separador de milhar', (cents, text) => {
+    expect(centsToText(cents)).toBe(text)
+    expect(parseCents(text)).toBe(cents)
+  })
+
+  it.each([
+    [2000, '2'],
+    [1005, '1,005'],
+    [9999999, '9999,999'],
+  ])('escreve %i milésimos como %j', (millis, text) => {
+    expect(millisToText(millis)).toBe(text)
+    expect(parseMillis(text)).toBe(millis)
   })
 })
 

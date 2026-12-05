@@ -34,7 +34,7 @@
   - Teste primeiro: o formulário abre com a data de hoje, loja vazia e sem itens; ao inserir um item, ele aparece com o subtotal e a soma muda, inclusive no arredondamento de meio centavo. Falha porque a tela não existe.
   - Arquivos previstos: `features/purchases/{api,components,pages}/`, `app/routes.tsx`
 
-- [ ] **Tarefa 4 — Validar, editar e remover itens**
+- [x] **Tarefa 4 — Validar, editar e remover itens**
   - Cobre: CA3, CA4
   - Teste primeiro: cada caso inválido do CA3 não insere o item e mostra a mensagem ligada ao campo; editar e remover atualizam lista e soma. Falha porque hoje todo item entra e não há ações.
   - Arquivos previstos: `features/purchases/components/`

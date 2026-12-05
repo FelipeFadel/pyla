@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -67,6 +67,41 @@ const sum = () => screen.getByRole('group', { name: 'Soma dos itens' })
 
 const subtotal = (row: HTMLElement) => within(row).getByRole('group', { name: 'Subtotal' })
 
+const LABELS = {
+  name: 'Produto',
+  category: 'Categoria',
+  quantity: 'Quantidade',
+  size: 'Tamanho da embalagem',
+  price: 'Preço cheio (R$)',
+  discount: 'Desconto (R$, opcional)',
+} as const
+
+type FieldName = keyof typeof LABELS
+
+const field = (name: FieldName) => screen.getByLabelText(LABELS[name])
+
+// Preenche de uma vez, sem simular tecla por tecla: para os muitos casos inválidos.
+async function fillItem(values: Partial<Record<FieldName, string>>) {
+  await screen.findByRole('option', { name: 'Mercearia' })
+  const filled = {
+    name: 'Arroz',
+    category: 'c2',
+    quantity: '2',
+    size: '5',
+    price: '10,00',
+    discount: '',
+    ...values,
+  }
+  for (const [name, value] of Object.entries(filled)) {
+    fireEvent.change(field(name as FieldName), { target: { value } })
+  }
+}
+
+const submit = (name = 'Inserir item na lista') =>
+  fireEvent.click(screen.getByRole('button', { name }))
+
+const button = (name: string) => screen.getByRole('button', { name })
+
 const callsTo = (fetchMock: ReturnType<typeof stubFetch>, path: RegExp) =>
   fetchMock.mock.calls.filter(([url]) => path.test(String(url)))
 
@@ -122,6 +157,15 @@ describe('Registrar compra (/compras/nova)', () => {
     expect(screen.getByLabelText('Tamanho da embalagem')).toHaveValue('')
     expect(screen.getByLabelText('Preço cheio (R$)')).toHaveValue('')
     expect(screen.getByLabelText('Desconto (R$, opcional)')).toHaveValue('')
+    // Inserir item não envia nada.
+    expect(callsTo(fetchMock, /\/purchases/)).toHaveLength(0)
+  })
+
+  it('arredonda meio centavo para cima e soma os itens', async () => {
+    const user = userEvent.setup()
+    stubFetch(session(), categories())
+    renderForm()
+    await insertItem(user, rice)
 
     // 1,5 × 3,33 = 4,995: meio centavo sobe para 5,00. Sem desconto.
     await insertItem(user, {
@@ -137,8 +181,6 @@ describe('Registrar compra (/compras/nova)', () => {
     expect(rows()[1]).toHaveTextContent(/1,5 × 0,5 g/)
     expect(subtotal(rows()[1])).toHaveTextContent(/R\$\s5,00/)
     expect(sum()).toHaveTextContent(/R\$\s60,00/)
-    // Inserir item não envia nada.
-    expect(callsTo(fetchMock, /\/purchases/)).toHaveLength(0)
   })
 
   it('na falha das categorias mostra a mensagem e "Tentar de novo" sem perder o digitado', async () => {
@@ -164,5 +206,202 @@ describe('Registrar compra (/compras/nova)', () => {
 
     expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
     expect(callsTo(fetchMock, /\/categories$/)).toHaveLength(0)
+  })
+
+  it.each<[string, FieldName, string, string]>([
+    ['sem produto', 'name', '   ', 'Informe o nome do produto.'],
+    [
+      'nome com mais de 80 caracteres',
+      'name',
+      'a'.repeat(81),
+      'O nome do produto deve ter no máximo 80 caracteres.',
+    ],
+    ['produto novo sem categoria', 'category', '', 'Escolha uma categoria.'],
+    ['sem quantidade', 'quantity', '', 'Informe a quantidade.'],
+    [
+      'quantidade não numérica',
+      'quantity',
+      'duas',
+      'A quantidade deve ser um número com até 3 casas decimais.',
+    ],
+    [
+      'quantidade com 4 casas',
+      'quantity',
+      '1,0005',
+      'A quantidade deve ser um número com até 3 casas decimais.',
+    ],
+    ['quantidade zero', 'quantity', '0', 'A quantidade deve ser maior que zero.'],
+    ['quantidade negativa', 'quantity', '-1', 'A quantidade deve ser maior que zero.'],
+    ['quantidade acima do limite', 'quantity', '10000', 'A quantidade deve ser no máximo 9999,999.'],
+    ['sem tamanho', 'size', '', 'Informe o tamanho da embalagem.'],
+    [
+      'tamanho não numérico',
+      'size',
+      'grande',
+      'O tamanho da embalagem deve ser um número com até 3 casas decimais.',
+    ],
+    ['tamanho zero', 'size', '0,000', 'O tamanho da embalagem deve ser maior que zero.'],
+    ['tamanho negativo', 'size', '-5', 'O tamanho da embalagem deve ser maior que zero.'],
+    [
+      'tamanho acima do limite',
+      'size',
+      '100000',
+      'O tamanho da embalagem deve ser no máximo 99999,999.',
+    ],
+    ['sem preço', 'price', '', 'Informe o preço.'],
+    ['preço com ponto', 'price', '8.50', 'O preço deve ser um valor em reais, como 8,50.'],
+    ['preço zero', 'price', '0,00', 'O preço deve ser maior que zero.'],
+    ['preço negativo', 'price', '-8,50', 'O preço deve ser maior que zero.'],
+    ['preço acima do limite', 'price', '100000,01', 'O preço deve ser no máximo R$\u00a0100.000,00.'],
+    ['desconto não numérico', 'discount', 'um', 'O desconto deve ser um valor em reais, como 8,50.'],
+    ['desconto negativo', 'discount', '-1,00', 'O desconto não pode ser negativo.'],
+    [
+      'desconto maior que o valor cheio',
+      'discount',
+      '20,01',
+      'O desconto não pode passar do valor cheio do item (R$\u00a020,00).',
+    ],
+  // \u00a0: o Intl separa "R$" do número com um espaço não separável.
+  ])('não insere item %s e mostra a mensagem no campo', async (_case, name, value, message) => {
+    stubFetch(session(), categories())
+    renderForm()
+    await fillItem({ [name]: value })
+
+    submit()
+
+    expect(field(name)).toHaveAttribute('aria-invalid', 'true')
+    expect(field(name)).toHaveAccessibleDescription(message)
+    expect(screen.getByText('Nenhum item na lista.')).toBeInTheDocument()
+    // O que foi digitado fica, e os outros campos não são acusados.
+    expect(field(name)).toHaveValue(value)
+    for (const other of Object.keys(LABELS) as FieldName[]) {
+      if (other !== name) expect(field(other)).toHaveAttribute('aria-invalid', 'false')
+    }
+  })
+
+  it('o desconto acima do limite de tamanho também é barrado', async () => {
+    stubFetch(session(), categories())
+    renderForm()
+    // 100.000,00 × 9999 passa do maior inteiro que a API aceita como desconto.
+    await fillItem({ price: '100000,00', quantity: '9999', discount: '21474836,48' })
+
+    submit()
+
+    expect(field('discount')).toHaveAccessibleDescription('O desconto é grande demais.')
+    expect(screen.getByText('Nenhum item na lista.')).toBeInTheDocument()
+  })
+
+  it('mostra a mensagem em cada campo com problema e as tira quando o item é corrigido', async () => {
+    stubFetch(session(), categories())
+    renderForm()
+    await screen.findByRole('option', { name: 'Mercearia' })
+
+    submit()
+
+    expect(field('name')).toHaveAccessibleDescription('Informe o nome do produto.')
+    expect(field('category')).toHaveAccessibleDescription('Escolha uma categoria.')
+    expect(field('quantity')).toHaveAccessibleDescription('Informe a quantidade.')
+    expect(field('size')).toHaveAccessibleDescription('Informe o tamanho da embalagem.')
+    expect(field('price')).toHaveAccessibleDescription('Informe o preço.')
+    // Desconto é opcional.
+    expect(field('discount')).toHaveAttribute('aria-invalid', 'false')
+
+    // Nos limites o item ainda vale, com desconto igual ao valor cheio.
+    await fillItem({
+      name: 'a'.repeat(80),
+      quantity: '9999,999',
+      size: '99999,999',
+      price: '0,01',
+      discount: '100,00',
+    })
+    submit()
+
+    expect(rows()).toHaveLength(1)
+    for (const name of Object.keys(LABELS) as FieldName[]) {
+      expect(field(name)).toHaveAttribute('aria-invalid', 'false')
+    }
+  })
+
+  it('edita um item da lista e atualiza o subtotal e a soma', async () => {
+    stubFetch(session(), categories())
+    renderForm()
+    await fillItem({ name: 'Arroz', quantity: '1,5', price: '1234,50', discount: '2,00' })
+    submit()
+    await fillItem({ name: 'Feijão', quantity: '1', price: '8,00' })
+    submit()
+    // Item começado e ainda não inserido: a edição não pode perdê-lo.
+    fireEvent.change(field('name'), { target: { value: 'Café' } })
+
+    fireEvent.click(button('Editar Arroz'))
+
+    expect(screen.getByRole('heading', { name: 'Editar item' })).toBeInTheDocument()
+    expect(field('name')).toHaveFocus()
+    expect(field('name')).toHaveValue('Arroz')
+    expect(field('category')).toHaveValue('c2')
+    expect(field('quantity')).toHaveValue('1,5')
+    expect(field('size')).toHaveValue('5')
+    expect(screen.getByLabelText('Unidade')).toHaveValue('KG')
+    expect(field('price')).toHaveValue('1234,50')
+    expect(field('discount')).toHaveValue('2,00')
+
+    fireEvent.change(field('name'), { target: { value: 'Arroz Integral' } })
+    fireEvent.change(field('quantity'), { target: { value: '2' } })
+    fireEvent.change(field('price'), { target: { value: '10,00' } })
+    submit('Salvar item')
+
+    // Mesma posição, sem item novo: 2 × 10,00 − 2,00 = 18,00; mais 8,00.
+    expect(rows()).toHaveLength(2)
+    expect(rows()[0]).toHaveTextContent('Arroz Integral')
+    expect(subtotal(rows()[0])).toHaveTextContent(/R\$\s18,00/)
+    expect(rows()[1]).toHaveTextContent('Feijão')
+    expect(sum()).toHaveTextContent(/R\$\s26,00/)
+    expect(screen.getByRole('heading', { name: 'Adicionar item' })).toBeInTheDocument()
+    expect(field('name')).toHaveValue('Café')
+  })
+
+  it('não salva a edição inválida, e cancelar mantém o item como estava', async () => {
+    stubFetch(session(), categories())
+    renderForm()
+    await fillItem({})
+    submit()
+
+    fireEvent.click(button('Editar Arroz'))
+    fireEvent.change(field('quantity'), { target: { value: '0' } })
+    submit('Salvar item')
+
+    expect(field('quantity')).toHaveAccessibleDescription('A quantidade deve ser maior que zero.')
+    expect(sum()).toHaveTextContent(/R\$\s20,00/)
+
+    fireEvent.click(button('Cancelar edição'))
+
+    expect(rows()).toHaveLength(1)
+    expect(subtotal(rows()[0])).toHaveTextContent(/R\$\s20,00/)
+    expect(field('quantity')).toHaveValue('')
+    expect(field('quantity')).toHaveAttribute('aria-invalid', 'false')
+    expect(button('Inserir item na lista')).toBeInTheDocument()
+  })
+
+  it('remove um item e atualiza a lista e a soma', async () => {
+    stubFetch(session(), categories())
+    renderForm()
+    await fillItem({ name: 'Arroz' })
+    submit()
+    await fillItem({ name: 'Feijão', quantity: '1', price: '8,00' })
+    submit()
+    // Remover o item que está em edição encerra a edição.
+    fireEvent.click(button('Editar Arroz'))
+
+    fireEvent.click(button('Remover Arroz'))
+
+    expect(rows()).toHaveLength(1)
+    expect(rows()[0]).toHaveTextContent('Feijão')
+    expect(sum()).toHaveTextContent(/R\$\s8,00/)
+    expect(button('Inserir item na lista')).toBeInTheDocument()
+    expect(field('name')).toHaveValue('')
+
+    fireEvent.click(button('Remover Feijão'))
+
+    expect(screen.getByText('Nenhum item na lista.')).toBeInTheDocument()
+    expect(sum()).toHaveTextContent(/R\$\s0,00/)
   })
 })

@@ -1,55 +1,59 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import type { Category, Unit } from '../api/purchasesApi'
 import { SelectField, TextField } from '../../../shared/form'
 import type { DraftItem } from '../draftItem'
-import { parseCents, parseMillis } from '../itemValues'
+import { readItem, type ItemErrors, type ItemFields } from '../itemForm'
 import { UNIT_LABELS } from '../units'
 
-const EMPTY = {
-  name: '',
-  categoryId: '',
-  quantity: '',
-  packageSize: '',
-  unit: 'KG' as Unit,
-  fullPrice: '',
-  discount: '',
-}
-
 interface ItemFormProps {
+  fields: ItemFields
+  onChange: (fields: ItemFields) => void
+  // Editando um item da lista; sem isso o formulário insere um novo.
+  editing: boolean
+  onCancelEdit: () => void
   categories?: Category[]
   categoriesLoading: boolean
   categoriesError?: Error
   onRetryCategories: () => void
-  onInsert: (item: DraftItem) => void
+  onSubmit: (item: Omit<DraftItem, 'id'>) => void
 }
 
 export default function ItemForm({
+  fields,
+  onChange,
+  editing,
+  onCancelEdit,
   categories = [],
   categoriesLoading,
   categoriesError,
   onRetryCategories,
-  onInsert,
+  onSubmit,
 }: ItemFormProps) {
-  const [fields, setFields] = useState(EMPTY)
+  const [errors, setErrors] = useState<ItemErrors>({})
 
-  function change(field: keyof typeof EMPTY) {
-    return (value: string) => setFields((current) => ({ ...current, [field]: value }))
+  // Quem pede para editar está na lista: o foco leva até o formulário.
+  useEffect(() => {
+    if (editing) document.getElementById('item-name')?.focus()
+  }, [editing])
+
+  function change(field: Exclude<keyof ItemFields, 'unit'>) {
+    return (value: string) => onChange({ ...fields, [field]: value })
+  }
+
+  function errorsOf(field: keyof ItemFields) {
+    const message = errors[field]
+    return message ? [message] : []
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    // TODO #44: a tarefa 4 barra o item inválido; até lá o que não é número vale 0.
-    onInsert({
-      name: fields.name.trim(),
-      categoryId: fields.categoryId,
-      categoryName: categories.find((c) => c.id === fields.categoryId)?.name ?? '',
-      quantityMillis: parseMillis(fields.quantity) ?? 0,
-      packageSizeMillis: parseMillis(fields.packageSize) ?? 0,
-      unit: fields.unit,
-      fullPriceCents: parseCents(fields.fullPrice) ?? 0,
-      discountCents: parseCents(fields.discount) ?? 0,
-    })
-    setFields(EMPTY)
+    const result = readItem(fields, categories)
+    if ('errors' in result) {
+      setErrors(result.errors)
+      return
+    }
+    setErrors({})
+    onSubmit(result.item)
   }
 
   return (
@@ -60,10 +64,10 @@ export default function ItemForm({
       className="flex flex-col gap-sm rounded bg-superficie p-sm shadow-card"
     >
       <h2 id="item-form-title" className="text-titulo-card font-bold text-texto">
-        Adicionar item
+        {editing ? 'Editar item' : 'Adicionar item'}
       </h2>
 
-      <TextField id="item-name" label="Produto" value={fields.name} onChange={change('name')} />
+      <TextField id="item-name" label="Produto" value={fields.name} onChange={change('name')} errors={errorsOf('name')} />
 
       {categoriesError ? (
         <div className="flex flex-col gap-xs">
@@ -85,6 +89,7 @@ export default function ItemForm({
             label="Categoria"
             value={fields.categoryId}
             onChange={change('categoryId')}
+            errors={errorsOf('categoryId')}
           >
             <option value="">Escolha uma categoria</option>
             {categories.map((category) => (
@@ -108,6 +113,7 @@ export default function ItemForm({
           inputMode="decimal"
           value={fields.quantity}
           onChange={change('quantity')}
+          errors={errorsOf('quantity')}
         />
         <TextField
           id="item-package-size"
@@ -115,8 +121,14 @@ export default function ItemForm({
           inputMode="decimal"
           value={fields.packageSize}
           onChange={change('packageSize')}
+          errors={errorsOf('packageSize')}
         />
-        <SelectField id="item-unit" label="Unidade" value={fields.unit} onChange={change('unit')}>
+        <SelectField
+          id="item-unit"
+          label="Unidade"
+          value={fields.unit}
+          onChange={(unit) => onChange({ ...fields, unit: unit as Unit })}
+        >
           {Object.entries(UNIT_LABELS).map(([unit, label]) => (
             <option key={unit} value={unit}>
               {label}
@@ -129,6 +141,7 @@ export default function ItemForm({
           inputMode="decimal"
           value={fields.fullPrice}
           onChange={change('fullPrice')}
+          errors={errorsOf('fullPrice')}
         />
         <TextField
           id="item-discount"
@@ -136,6 +149,7 @@ export default function ItemForm({
           inputMode="decimal"
           value={fields.discount}
           onChange={change('discount')}
+          errors={errorsOf('discount')}
         />
       </div>
 
@@ -143,8 +157,17 @@ export default function ItemForm({
         type="submit"
         className="rounded bg-primaria px-sm py-xs font-semibold text-superficie transition-colors hover:bg-primaria-forte"
       >
-        Inserir item na lista
+        {editing ? 'Salvar item' : 'Inserir item na lista'}
       </button>
+      {editing && (
+        <button
+          type="button"
+          onClick={onCancelEdit}
+          className="rounded bg-superficie-media px-sm py-xs font-semibold text-primaria"
+        >
+          Cancelar edição
+        </button>
+      )}
     </form>
   )
 }
