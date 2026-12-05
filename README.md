@@ -18,14 +18,21 @@ humanos registrados.
 - Frontend: React, Vite, React Router e Tailwind CSS
 - Testes e lint: Vitest e oxlint nas duas partes da aplicação
 - Banco em produção: Neon
-- Hospedagem: API no Render, web na Vercel
+- Hospedagem: API (Web Service) e web (Static Site) no Render
 - Pagamento: Mercado Pago
 
 Para um arquivo mais detalhado, vá para -> [`docs/architecture.md`](docs/architecture.md).
 
 ## Em produção
 
-A partir da Entrega 3.
+| O quê | Endereço |
+|---|---|
+| Frontend | https://pyla-frontend.onrender.com |
+| API | https://pyla-ja42.onrender.com |
+| Swagger | https://pyla-ja42.onrender.com/docs |
+
+Os serviços rodam no plano gratuito do Render, que hiberna: a primeira visita depois de
+um tempo parado pode levar cerca de um minuto.
 
 ## Quick Start
 

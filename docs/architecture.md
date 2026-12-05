@@ -522,7 +522,13 @@ pedido para apontar (RN18).
 | :--- | :--- | :--- |
 | **Local** | `postgres:18` via `docker-compose.yml` na raiz | `DATABASE_URL` e `DIRECT_URL` no `.env` de `apps/api` (fora do Git), ambos apontando para o container |
 | **CI** | Um **branch do Neon** por PR, criado com `neondatabase/create-branch-action` e apagado com `neondatabase/delete-branch-action` quando o PR fecha | A URL pooled do branch (output da action) vira `DATABASE_URL`; a direta é usada nas migrations. `NEON_API_KEY` fica nos *secrets* e `NEON_PROJECT_ID` nas *variables* do GitHub |
-| **Produção** | **Neon.tech**, projeto em PostgreSQL 18; a API roda no **Render**, o web na **Vercel** | Pooled (host com `-pooler`) em `DATABASE_URL` para a aplicação; direta em `DIRECT_URL` para `prisma migrate deploy`. Ambas só no painel do Render |
+| **Produção** | **Neon.tech**, projeto em PostgreSQL 18 (região São Paulo); a API roda no **Render** (Web Service) e o web também no **Render** (Static Site) | Pooled (host com `-pooler`) em `DATABASE_URL` para a aplicação; direta em `DIRECT_URL` para `prisma migrate deploy`, executado no comando de build da API a cada deploy. Ambas só no painel do Render |
+
+No Render, o Static Site repassa `/api/*` para a API por uma regra de *rewrite*
+(`/api/*` → `https://pyla-ja42.onrender.com/*`), e o `VITE_API_URL` do build aponta
+para `/api` no endereço do próprio web. Assim o navegador vê web e API como um só
+site e o cookie de sessão (`SameSite=Lax`) é enviado. Essa regra vive só no painel,
+não no repositório.
 
 > 🔒 Credenciais **nunca** aparecem no repositório — nem em código, nem em
 > YAML, nem em doc. Só nos *secrets* da plataforma.
