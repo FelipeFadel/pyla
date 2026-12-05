@@ -13,3 +13,32 @@ export interface PurchaseSummary {
 export function listPurchases() {
   return request<PurchaseSummary[]>('/purchases')
 }
+
+export type Unit = 'KG' | 'G' | 'L' | 'ML' | 'UNIT'
+
+export interface PurchaseItem {
+  id: string
+  product: { id: string; name: string; category: { id: string; name: string } }
+  quantity: number
+  packageSize: number
+  unit: Unit
+  fullPriceCents: number
+  discountCents: number
+  // Valor do item já com o desconto.
+  valueCents: number
+}
+
+// Compra como o GET /purchases/:id a devolve, com os totais calculados pela API.
+export interface PurchaseDetail {
+  id: string
+  date: string
+  store: { id: string; name: string } | null
+  items: PurchaseItem[]
+  itemsTotalCents: number
+  cashDiscountCents: number
+  totalCents: number
+}
+
+export function getPurchase(id: string) {
+  return request<PurchaseDetail>(`/purchases/${encodeURIComponent(id)}`)
+}

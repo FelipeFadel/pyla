@@ -24,7 +24,7 @@
   - Teste primeiro: em `/compras`, as compras aparecem na ordem recebida, com data, loja ou "Sem loja informada", total e itens; lista vazia mostra o convite; falha mostra "Tentar de novo"; sem sessão vai ao login. Falha porque a rota não existe.
   - Arquivos previstos: `features/purchases/{api,pages}/`, `app/routes.tsx`, `features/auth/pages/HomePage.tsx`
 
-- [ ] **Tarefa 2 — Mostrar o detalhe de uma compra**
+- [x] **Tarefa 2 — Mostrar o detalhe de uma compra**
   - Cobre: CA20, CA21, CA22 (detalhe), CA23 (detalhe)
   - Teste primeiro: em `/compras/:id` aparecem itens, soma, desconto de caixa e total; 404 e 400 mostram "Compra não encontrada" com link para a lista; falha mostra "Tentar de novo". Falha porque a rota não existe.
   - Arquivos previstos: `features/purchases/{api,pages}/`, `app/routes.tsx`
