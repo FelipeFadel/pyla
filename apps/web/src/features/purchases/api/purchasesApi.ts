@@ -52,3 +52,14 @@ export interface Category {
 export function listCategories() {
   return request<Category[]>('/categories')
 }
+
+export interface ProductSummary {
+  id: string
+  name: string
+  category: Category
+}
+
+// Produtos da pessoa cujo nome contém o termo, em ordem alfabética (até 20).
+export function searchProducts(term: string) {
+  return request<ProductSummary[]>(`/products?search=${encodeURIComponent(term)}`)
+}

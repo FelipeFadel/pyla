@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -403,5 +403,145 @@ describe('Registrar compra (/compras/nova)', () => {
 
     expect(screen.getByText('Nenhum item na lista.')).toBeInTheDocument()
     expect(sum()).toHaveTextContent(/R\$\s0,00/)
+  })
+})
+
+const riceProduct = {
+  id: 'p1',
+  name: 'Arroz Branco',
+  category: { id: 'c2', name: 'Mercearia' },
+}
+
+const found = (...products: unknown[]) => jsonResponse(200, { data: products })
+
+// Responde pelo endereço: a busca acontece em momentos que dependem do relógio.
+function stubSearch(search: (term: string) => Response | Promise<Response>) {
+  const fetchMock = vi.fn(async (url: string) => {
+    const { pathname, searchParams } = new URL(url)
+    if (pathname.endsWith('/auth/me')) return session()
+    if (pathname.endsWith('/categories')) return categories()
+    return search(searchParams.get('search') ?? '')
+  })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+const typeName = (value: string) => fireEvent.change(field('name'), { target: { value } })
+
+const suggestions = () => screen.queryByRole('list', { name: 'Produtos já registrados' })
+
+const suggestion = () => screen.findByRole('button', { name: /Arroz Branco.*Mercearia/ })
+
+describe('Sugestão de produtos já registrados', () => {
+  it('lista os produtos da pessoa, com nome e categoria, ao digitar parte do nome', async () => {
+    const fetchMock = stubSearch(() => found(riceProduct))
+    renderForm()
+    await screen.findByRole('option', { name: 'Mercearia' })
+
+    typeName(' arroz & ')
+
+    expect(await suggestion()).toBeInTheDocument()
+    expect(suggestions()).toBeInTheDocument()
+    const calls = callsTo(fetchMock, /\/products/)
+    expect(calls).toHaveLength(1)
+    expect(String(calls[0][0])).toMatch(/\/products\?search=arroz%20%26$/)
+  })
+
+  it('escolhido pelo teclado, preenche o nome e não pede categoria, também na edição', async () => {
+    const user = userEvent.setup()
+    stubSearch(() => found(riceProduct))
+    renderForm()
+    await screen.findByRole('option', { name: 'Mercearia' })
+    await user.type(field('name'), 'arr')
+    await suggestion()
+
+    await user.tab()
+    expect(await suggestion()).toHaveFocus()
+    await user.keyboard('{Enter}')
+
+    expect(field('name')).toHaveValue('Arroz Branco')
+    expect(screen.queryByLabelText('Categoria')).not.toBeInTheDocument()
+    expect(screen.getByText(/Categoria: Mercearia/)).toBeInTheDocument()
+    expect(suggestions()).not.toBeInTheDocument()
+    expect(field('quantity')).toHaveFocus()
+
+    await user.type(field('quantity'), '2')
+    await user.type(field('size'), '5')
+    await user.type(field('price'), '10,00')
+    submit()
+
+    expect(rows()[0]).toHaveTextContent('Arroz Branco')
+    expect(rows()[0]).toHaveTextContent('Mercearia')
+    expect(field('category')).toHaveValue('')
+
+    fireEvent.click(button('Editar Arroz Branco'))
+
+    expect(screen.queryByLabelText('Categoria')).not.toBeInTheDocument()
+    fireEvent.change(field('quantity'), { target: { value: '3' } })
+    submit('Salvar item')
+    fireEvent.click(button('Editar Arroz Branco'))
+    expect(screen.queryByLabelText('Categoria')).not.toBeInTheDocument()
+
+    // Outro nome é outro produto: a escolha se desfaz e a categoria volta a ser pedida.
+    typeName('Arroz Integral')
+    expect(field('category')).toHaveValue('')
+    submit('Salvar item')
+    expect(field('category')).toHaveAccessibleDescription('Escolha uma categoria.')
+  })
+
+  it('com a busca falhando, ainda insere o produto novo com a categoria escolhida', async () => {
+    const fetchMock = stubSearch(() => jsonResponse(500, { message: 'Erro interno.' }))
+    renderForm()
+    await fillItem({})
+    await vi.waitFor(() => expect(callsTo(fetchMock, /\/products/)).toHaveLength(1))
+
+    expect(suggestions()).not.toBeInTheDocument()
+    submit()
+
+    expect(rows()[0]).toHaveTextContent('Arroz')
+    expect(rows()[0]).toHaveTextContent('Mercearia')
+  })
+
+  it('só busca 300 ms depois da última tecla, e não busca nome em branco', async () => {
+    const fetchMock = stubSearch(() => found())
+    renderForm()
+    await screen.findByRole('option', { name: 'Mercearia' })
+    vi.useFakeTimers()
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+    const calls = () => callsTo(fetchMock, /\/products/)
+
+    typeName('   ')
+    await wait(1000)
+    typeName('ar')
+    await wait(299)
+    typeName('arr')
+    await wait(299)
+    expect(calls()).toHaveLength(0)
+
+    await wait(1)
+    expect(calls()).toHaveLength(1)
+    expect(String(calls()[0][0])).toMatch(/search=arr$/)
+  })
+
+  it('ignora a resposta de uma busca que ficou para trás', async () => {
+    let answerOld: (response: Response) => void = () => {}
+    const fetchMock = stubSearch((term) =>
+      term === 'ar'
+        ? new Promise<Response>((resolve) => {
+            answerOld = resolve
+          })
+        : found(riceProduct),
+    )
+    renderForm()
+    await screen.findByRole('option', { name: 'Mercearia' })
+    typeName('ar')
+    await vi.waitFor(() => expect(callsTo(fetchMock, /\/products/)).toHaveLength(1))
+    typeName('arroz')
+    await suggestion()
+
+    await act(async () => answerOld(found({ ...riceProduct, id: 'p2', name: 'Arruda' })))
+
+    expect(await suggestion()).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Arruda/ })).not.toBeInTheDocument()
   })
 })

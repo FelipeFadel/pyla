@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import type { Category, Unit } from '../api/purchasesApi'
+import type { Category, ProductSummary, Unit } from '../api/purchasesApi'
 import { SelectField, TextField } from '../../../shared/form'
 import type { DraftItem } from '../draftItem'
 import { readItem, type ItemErrors, type ItemFields } from '../itemForm'
 import { UNIT_LABELS } from '../units'
+import ProductSuggestions from './ProductSuggestions'
 
 interface ItemFormProps {
   fields: ItemFields
@@ -36,11 +37,22 @@ export default function ItemForm({
     if (editing) document.getElementById('item-name')?.focus()
   }, [editing])
 
-  function change(field: Exclude<keyof ItemFields, 'unit'>) {
+  function change(field: Exclude<keyof ItemFields, 'unit' | 'product'>) {
     return (value: string) => onChange({ ...fields, [field]: value })
   }
 
-  function errorsOf(field: keyof ItemFields) {
+  // Outro nome é outro produto: a escolha se desfaz.
+  function changeName(name: string) {
+    onChange({ ...fields, name, product: undefined })
+  }
+
+  function chooseProduct(product: ProductSummary) {
+    onChange({ ...fields, name: product.name, product, categoryId: '' })
+    // A lista some com a escolha: o foco segue para o próximo campo a preencher.
+    document.getElementById('item-quantity')?.focus()
+  }
+
+  function errorsOf(field: Exclude<keyof ItemFields, 'product'>) {
     const message = errors[field]
     return message ? [message] : []
   }
@@ -67,9 +79,15 @@ export default function ItemForm({
         {editing ? 'Editar item' : 'Adicionar item'}
       </h2>
 
-      <TextField id="item-name" label="Produto" value={fields.name} onChange={change('name')} errors={errorsOf('name')} />
+      <TextField id="item-name" label="Produto" value={fields.name} onChange={changeName} errors={errorsOf('name')} />
 
-      {categoriesError ? (
+      {!fields.product && <ProductSuggestions term={fields.name.trim()} onChoose={chooseProduct} />}
+
+      {fields.product ? (
+        <p role="status" className="rounded bg-superficie-suave p-sm text-legenda text-texto-suave">
+          Produto já registrado · Categoria: {fields.product.category.name}
+        </p>
+      ) : categoriesError ? (
         <div className="flex flex-col gap-xs">
           <p role="alert" className="rounded bg-perigo-fundo p-sm text-perigo">
             {categoriesError.message}

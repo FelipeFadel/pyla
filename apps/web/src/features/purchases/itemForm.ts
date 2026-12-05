@@ -1,4 +1,4 @@
-import type { Category, Unit } from './api/purchasesApi'
+import type { Category, ProductSummary, Unit } from './api/purchasesApi'
 import type { DraftItem } from './draftItem'
 import { formatMoney } from '../../shared/format'
 import { centsToText, itemValueCents, millisToText, parseCents, parseMillis } from './itemValues'
@@ -7,6 +7,8 @@ import { centsToText, itemValueCents, millisToText, parseCents, parseMillis } fr
 
 export interface ItemFields {
   name: string
+  // Sugestão escolhida; enquanto houver, a categoria é a do produto.
+  product?: ProductSummary
   categoryId: string
   quantity: string
   packageSize: string
@@ -25,12 +27,20 @@ export const EMPTY_ITEM_FIELDS: ItemFields = {
   discount: '',
 }
 
-export type ItemErrors = Partial<Record<keyof ItemFields, string>>
+export type ItemErrors = Partial<Record<Exclude<keyof ItemFields, 'product'>, string>>
 
 export function toItemFields(item: DraftItem): ItemFields {
   return {
     name: item.name,
-    categoryId: item.categoryId,
+    product: item.productId
+      ? {
+          id: item.productId,
+          name: item.name,
+          category: { id: item.categoryId, name: item.categoryName },
+        }
+      : undefined,
+    // Desfeita a escolha, a categoria é pedida de novo.
+    categoryId: item.productId ? '' : item.categoryId,
     quantity: millisToText(item.quantityMillis),
     packageSize: millisToText(item.packageSizeMillis),
     unit: item.unit,
@@ -86,7 +96,7 @@ export function readItem(
     errors.name = `O nome do produto deve ter no máximo ${NAME_MAX} caracteres.`
   }
 
-  const category = categories.find((c) => c.id === fields.categoryId)
+  const category = fields.product?.category ?? categories.find((c) => c.id === fields.categoryId)
   if (!category) errors.categoryId = 'Escolha uma categoria.'
 
   const quantity = readRequired(fields.quantity, 'Informe a quantidade.', {
@@ -154,6 +164,7 @@ export function readItem(
   return {
     item: {
       name,
+      productId: fields.product?.id,
       categoryId: category.id,
       categoryName: category.name,
       quantityMillis: quantity,

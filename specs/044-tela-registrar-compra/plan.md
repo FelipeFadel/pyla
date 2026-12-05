@@ -39,7 +39,7 @@
   - Teste primeiro: cada caso inválido do CA3 não insere o item e mostra a mensagem ligada ao campo; editar e remover atualizam lista e soma. Falha porque hoje todo item entra e não há ações.
   - Arquivos previstos: `features/purchases/components/`
 
-- [ ] **Tarefa 5 — Sugerir produtos já registrados**
+- [x] **Tarefa 5 — Sugerir produtos já registrados**
   - Cobre: CA5, CA6 (falha na busca)
   - Teste primeiro: digitar parte do nome lista as sugestões; escolher uma esconde a categoria e o item guarda o `productId`; busca com erro não impede o produto novo. Falha porque não há busca.
   - Arquivos previstos: `features/purchases/{api,components}/`
