@@ -43,7 +43,7 @@
     porque não há mensagens.
   - Arquivos previstos: `features/compare/` (validação, tela e testes)
 
-- [ ] **Tarefa 4 — Atualizar o resultado conforme os campos**
+- [x] **Tarefa 4 — Atualizar o resultado conforme os campos**
   - Cobre: CA5, CA8
   - Teste primeiro: editar um campo recalcula; apagar remove o resultado;
     famílias diferentes mostram a mensagem de incompatibilidade sem custos.

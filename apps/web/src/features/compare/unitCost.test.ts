@@ -32,7 +32,7 @@ describe('compareUnitCost', () => {
     const result = compareUnitCost([pack('10,00', '3', 'KG'), pack('3,33', '1', 'KG')])
 
     // R$ 3,3333…/kg contra R$ 3,33/kg: iguais com 2 casas.
-    expect(result?.cheapestIndex).toBe(1)
+    expect(result).toMatchObject({ cheapestIndex: 1 })
   })
 
   it.each([
@@ -52,8 +52,14 @@ describe('compareUnitCost', () => {
     ['KG', 'L'],
     ['G', 'UNIT'],
     ['ML', 'UNIT'],
-  ] as const)('não calcula entre famílias diferentes (%s e %s)', (first, second) => {
-    expect(compareUnitCost([pack('5,00', '1', first), pack('5,00', '1', second)])).toBeUndefined()
+  ] as const)('recusa famílias diferentes (%s e %s)', (first, second) => {
+    expect(compareUnitCost([pack('5,00', '1', first), pack('5,00', '1', second)])).toBe(
+      'incompatible',
+    )
+  })
+
+  it('não acusa famílias diferentes enquanto faltar campo', () => {
+    expect(compareUnitCost([pack('5,00', '1', 'KG'), pack('', '1', 'L')])).toBeUndefined()
   })
 
   it('não calcula com contagem fracionada', () => {

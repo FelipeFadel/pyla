@@ -30,6 +30,8 @@ function expectNoResult() {
   expect(screen.queryByText('Mais barato')).not.toBeInTheDocument()
 }
 
+const INCOMPATIBLE = /não são comparáveis/
+
 function expectBlank(number: 1 | 2) {
   const fields = product(number)
   expect(fields.getByLabelText('Nome (opcional)')).toHaveValue('')
@@ -124,14 +126,80 @@ describe('CompareUnitCostPage', () => {
     expectNoResult()
   })
 
-  it('não mostra custos entre famílias diferentes', async () => {
+  it('atualiza o resultado enquanto preço, tamanho e unidade são alterados', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+    await fill(user, 1, '5,00', '1', 'kg')
+    await fill(user, 2, '3,00', '500', 'g')
+    const price = product(2).getByLabelText('Preço (R$)')
+    const size = product(2).getByLabelText('Tamanho da embalagem')
+
+    await user.clear(price)
+    await user.type(price, '2')
+    expectCost(1, 'R$ 5,00/kg', false)
+    expectCost(2, 'R$ 4,00/kg', true)
+
+    await user.clear(size)
+    await user.type(size, '100')
+    expectCost(1, 'R$ 5,00/kg', true)
+    expectCost(2, 'R$ 20,00/kg', false)
+
+    await user.selectOptions(product(2).getByLabelText('Unidade'), 'kg')
+    expectCost(1, 'R$ 5,00/kg', false)
+    expectCost(2, 'R$ 0,02/kg', true)
+  })
+
+  it.each(['Preço (R$)', 'Tamanho da embalagem'])(
+    'tira o resultado quando o campo %s fica vazio ou inválido',
+    async (label) => {
+      const user = userEvent.setup()
+      render(<CompareUnitCostPage />)
+      await fill(user, 1, '5,00', '1', 'kg')
+      await fill(user, 2, '3,00', '500', 'g')
+      const field = product(2).getByLabelText(label)
+
+      await user.clear(field)
+      expectNoResult()
+
+      await user.type(field, '2')
+      expect(product(2).getByText(/R\$.*\/kg/)).toBeInTheDocument()
+
+      await user.type(field, 'x')
+      expectNoResult()
+    },
+  )
+
+  it('avisa que famílias diferentes não são comparáveis, sem mostrar custos', async () => {
     const user = userEvent.setup()
     render(<CompareUnitCostPage />)
 
     await fill(user, 1, '5,00', '1', 'kg')
     await fill(user, 2, '3,00', '1', 'L')
 
+    expect(screen.getByText(INCOMPATIBLE)).toBeInTheDocument()
     expectNoResult()
+
+    await user.selectOptions(product(2).getByLabelText('Unidade'), 'g')
+
+    expect(screen.queryByText(INCOMPATIBLE)).not.toBeInTheDocument()
+    expectCost(1, 'R$ 5,00/kg', true)
+  })
+
+  it('só avisa da incompatibilidade com todos os campos preenchidos e válidos', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+    await fill(user, 1, '5,00', '1', 'kg')
+    await user.selectOptions(product(2).getByLabelText('Unidade'), 'L')
+    const price = product(2).getByLabelText('Preço (R$)')
+
+    await user.type(price, '3,00')
+    expect(screen.queryByText(INCOMPATIBLE)).not.toBeInTheDocument()
+
+    await user.type(product(2).getByLabelText('Tamanho da embalagem'), '1')
+    expect(screen.getByText(INCOMPATIBLE)).toBeInTheDocument()
+
+    await user.clear(price)
+    expect(screen.queryByText(INCOMPATIBLE)).not.toBeInTheDocument()
   })
 
   it.each([

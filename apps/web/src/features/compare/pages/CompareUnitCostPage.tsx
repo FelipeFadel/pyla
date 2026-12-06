@@ -35,6 +35,7 @@ export default function CompareUnitCostPage() {
   const [leftFields, setLeftFields] = useState<Record<string, boolean>>({})
 
   const comparison = compareUnitCost(products)
+  const result = typeof comparison === 'object' ? comparison : undefined
 
   function change(index: number, changes: Partial<ProductFields>) {
     setProducts((current) =>
@@ -102,12 +103,12 @@ export default function CompareUnitCostPage() {
                 ))}
               </SelectField>
             </div>
-            {comparison && (
+            {result && (
               <p className="flex flex-wrap items-center gap-xs pt-sm">
                 <span className="text-numero font-semibold tabular-nums">
-                  {`${formatMoney(comparison.costsCents[index])}/${comparison.referenceUnit}`}
+                  {`${formatMoney(result.costsCents[index])}/${result.referenceUnit}`}
                 </span>
-                {index === comparison.cheapestIndex && (
+                {index === result.cheapestIndex && (
                   <span className="rounded bg-sucesso-fundo px-xs py-xxs text-legenda font-semibold text-texto">
                     Mais barato
                   </span>
@@ -117,6 +118,13 @@ export default function CompareUnitCostPage() {
           </fieldset>
         )
       })}
+
+      {comparison === 'incompatible' && (
+        <p className="rounded bg-perigo-fundo p-sm text-texto">
+          Estes produtos não são comparáveis. Use só massa (g e kg), só volume (mL e L) ou só
+          unidade.
+        </p>
+      )}
     </main>
   )
 }

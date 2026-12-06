@@ -30,13 +30,16 @@ function readPackage({ price, packageSize, unit }: PackageFields) {
 }
 
 // O custo de cada embalagem na unidade de referência e qual é a mais barata. Sem
-// resultado enquanto alguma não puder ser calculada ou as famílias forem diferentes.
+// resultado enquanto alguma não puder ser calculada; com todas calculáveis mas de
+// famílias diferentes, 'incompatible'.
 export function compareUnitCost(packages: PackageFields[]) {
-  const { reference, perReference } = UNITS[packages[0].unit]
-  if (packages.some(({ unit }) => UNITS[unit].reference !== reference)) return undefined
-
   const read = packages.map(readPackage).filter((item) => item !== undefined)
   if (read.length !== packages.length) return undefined
+
+  const { reference, perReference } = UNITS[packages[0].unit]
+  if (packages.some(({ unit }) => UNITS[unit].reference !== reference)) {
+    return 'incompatible' as const
+  }
 
   // Multiplicação cruzada com inteiros: compara cents/amount sem dividir nem arredondar.
   let cheapestIndex = 0
