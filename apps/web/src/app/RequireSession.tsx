@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from 'react-router'
 import { useSession } from '../features/auth/api/useSession'
 import { ApiError } from '../shared/http'
+import { AppHeader } from './AppHeader'
 
 export function RequireSession() {
   const { data, error, loading, refetch } = useSession()
@@ -34,5 +35,10 @@ export function RequireSession() {
     )
   }
 
-  return <Outlet context={data} />
+  return (
+    <>
+      <AppHeader />
+      <Outlet context={data} />
+    </>
+  )
 }
