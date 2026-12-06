@@ -38,6 +38,8 @@ describe('GET /summary?month (e2e)', () => {
     await prisma.product.deleteMany();
     await prisma.store.deleteMany();
     await prisma.category.deleteMany({ where: { ownerId: { not: null } } });
+    await prisma.subscription.deleteMany();
+    await prisma.plan.deleteMany();
     await prisma.user.deleteMany();
   }
 
@@ -64,6 +66,22 @@ describe('GET /summary?month (e2e)', () => {
       )[0],
       userId: res.body.data.id as string,
     };
+  }
+
+  // Mês anterior é do premium (CA5): estes testes leem meses passados.
+  async function tornarPremium(userId: string) {
+    const plan = await prisma.plan.create({
+      data: { name: 'Premium', nameKey: 'premium', priceCents: 1990 },
+    });
+    await prisma.subscription.create({
+      data: {
+        userId,
+        planId: plan.id,
+        priceCents: 1990,
+        status: 'ACTIVE',
+        currentPeriodEnd: new Date('2027-01-15T15:00:00.000Z'),
+      },
+    });
   }
 
   async function produto(userId: string, name: string, categoryId: string) {
@@ -167,6 +185,7 @@ describe('GET /summary?month (e2e)', () => {
 
   it('uma compra de 31/08 e outra de 01/09 aparecem só no mês de cada uma (CA10)', async () => {
     const { cookie, userId } = await sessao('a@x.com');
+    await tornarPremium(userId);
     const [c1, c2] = fixed;
     const p1 = await produto(userId, 'P1', c1.id);
     const p2 = await produto(userId, 'P2', c2.id);
@@ -249,7 +268,8 @@ describe('GET /summary?month (e2e)', () => {
   });
 
   it('month passado e o corrente: 200', async () => {
-    const { cookie } = await sessao('a@x.com');
+    const { cookie, userId } = await sessao('a@x.com');
+    await tornarPremium(userId);
 
     await resumo(cookie, '2026-11').expect(200);
     const atual = await resumo(cookie, '2026-12');

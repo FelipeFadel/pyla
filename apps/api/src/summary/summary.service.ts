@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import { SubscriptionsService } from '../subscriptions/subscriptions.service.js';
 import { Clock, dateInSaoPaulo } from '../common/clock.js';
 import {
   cashDiscountCents,
@@ -43,6 +48,7 @@ export class SummaryService {
   constructor(
     private readonly repository: SummaryRepository,
     private readonly clock: Clock,
+    private readonly subscriptionsService: SubscriptionsService,
   ) {}
 
   async get(userId: string, requestedMonth?: string) {
@@ -57,6 +63,22 @@ export class SummaryService {
           {
             field: 'month',
             messages: ['Informe o mês corrente ou um anterior.'],
+          },
+        ],
+      });
+    }
+    // Mês anterior é do premium (CA5): barra antes de ler qualquer compra.
+    if (
+      month < currentMonth &&
+      !(await this.subscriptionsService.isPremium(userId))
+    ) {
+      throw new ForbiddenException({
+        message:
+          'O resumo de meses anteriores é do plano premium. Assine para ver o histórico.',
+        details: [
+          {
+            field: 'month',
+            messages: ['Meses anteriores ao corrente exigem o plano premium.'],
           },
         ],
       });

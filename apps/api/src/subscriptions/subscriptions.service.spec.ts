@@ -72,3 +72,36 @@ describe('SubscriptionsService.payOrder', () => {
     await expect(service.payOrder('u1', 'o1', dto)).rejects.toBe(erroA);
   });
 });
+
+describe('SubscriptionsService.isPremium', () => {
+  const agora = new Date('2026-01-01T12:00:00Z');
+  const futuro = new Date('2026-02-01T12:00:00Z');
+  const passado = new Date('2025-12-31T12:00:00Z');
+
+  function criar(assinatura: unknown) {
+    const repository = {
+      findSubscriptionByUser: vi.fn().mockResolvedValue(assinatura),
+    };
+    const service = new SubscriptionsService(
+      repository as unknown as SubscriptionsRepository,
+      {} as PlansService,
+      { now: () => agora } as unknown as Clock,
+      {} as PaymentGateway,
+      {} as UsersService,
+      {} as ConfigService,
+    );
+    return { service, repository };
+  }
+
+  it.each([
+    ['ACTIVE vigente', { status: 'ACTIVE', currentPeriodEnd: futuro }, true],
+    ['CANCELED vigente', { status: 'CANCELED', currentPeriodEnd: futuro }, true],
+    ['ACTIVE vencida', { status: 'ACTIVE', currentPeriodEnd: passado }, false],
+    ['sem assinatura', null, false],
+  ])('%s', async (_nome, assinatura, esperado) => {
+    const { service, repository } = criar(assinatura);
+
+    expect(await service.isPremium('u1')).toBe(esperado);
+    expect(repository.findSubscriptionByUser).toHaveBeenCalledWith('u1');
+  });
+});

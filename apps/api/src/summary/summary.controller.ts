@@ -40,6 +40,12 @@ export class SummaryController {
     type: ErrorResponseDto,
   })
   @ApiResponse({
+    status: 403,
+    description:
+      'Mês anterior ao corrente pedido por usuário gratuito: convite ao plano premium, sem dados.',
+    type: ErrorResponseDto,
+  })
+  @ApiResponse({
     status: 500,
     description: 'Erro interno.',
     type: ErrorResponseDto,

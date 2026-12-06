@@ -61,7 +61,7 @@
   - Arquivos previstos: `apps/api/src/summary/` (dto da query, service,
     repository e teste unitário) e `apps/api/test/summary-month-param.e2e-spec.ts`
 
-- [ ] **Tarefa 3 — Bloquear os meses anteriores para o usuário gratuito**
+- [x] **Tarefa 3 — Bloquear os meses anteriores para o usuário gratuito**
   - Cobre: CA5, CA6
   - Teste primeiro: o gratuito recebe 403 com o convite ao pedir mês anterior e
     nenhum dado sai; o premium recebe o mesmo formato do mês corrente; o premium

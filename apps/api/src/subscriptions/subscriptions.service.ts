@@ -16,6 +16,7 @@ import {
   GatewayUnavailableError,
   PaymentGateway,
 } from './gateway/payment-gateway.js';
+import { isPremium } from './premium.js';
 import { SubscriptionsRepository } from './subscriptions.repository.js';
 
 const ORDER_TTL_MS = 24 * 60 * 60 * 1000;
@@ -85,6 +86,12 @@ export class SubscriptionsService {
       throw new NotFoundException({ message: 'Pedido não encontrado.' });
     }
     return toOrderResponse(order);
+  }
+
+  // Premium é derivado da assinatura e do instante atual (RN19), nunca guardado.
+  async isPremium(userId: string): Promise<boolean> {
+    const subscription = await this.repository.findSubscriptionByUser(userId);
+    return isPremium(subscription, this.clock.now());
   }
 
   // A Public Key é pública por natureza; só ela sai daqui.
