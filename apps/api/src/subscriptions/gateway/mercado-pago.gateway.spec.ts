@@ -152,6 +152,80 @@ describe('MercadoPagoGateway', () => {
     expect(JSON.stringify(e, Object.getOwnPropertyNames(e))).not.toContain(TOKEN);
   });
 
+  describe('motivo da falha do gateway (#52)', () => {
+    const corpoDeErro = {
+      message: 'internal_error',
+      error: 'internal_server_error',
+      status: 500,
+      cause: [{ code: 2006, description: 'Card Token not found' }],
+    };
+
+    it('createCardPayment: o erro traz o status, a message e a cause do gateway', async () => {
+      fetchFalso.mockResolvedValue(resposta(500, corpoDeErro));
+
+      const erro = await criarGateway()
+        .createCardPayment(input)
+        .catch((e: unknown) => e);
+
+      expect(erro).toBeInstanceOf(GatewayUnavailableError);
+      const { message } = erro as GatewayUnavailableError;
+      expect(message).toContain('500');
+      expect(message).toContain('internal_error');
+      expect(message).toContain('2006');
+      expect(message).toContain('Card Token not found');
+    });
+
+    it('getPayment: o erro traz o status e a message do gateway', async () => {
+      fetchFalso.mockResolvedValue(resposta(500, corpoDeErro));
+
+      const erro = await criarGateway()
+        .getPayment('123')
+        .catch((e: unknown) => e);
+
+      expect(erro).toBeInstanceOf(GatewayUnavailableError);
+      const { message } = erro as GatewayUnavailableError;
+      expect(message).toContain('500');
+      expect(message).toContain('internal_error');
+    });
+
+    it('não repete o token quando o gateway o devolve na message', async () => {
+      fetchFalso.mockResolvedValue(
+        resposta(500, { message: `falha com Bearer ${TOKEN} e ${TOKEN}` }),
+      );
+
+      const erro = await criarGateway()
+        .createCardPayment(input)
+        .catch((e: unknown) => e);
+
+      const e = erro as GatewayUnavailableError;
+      expect(e.message).toContain('500');
+      expect(e.message).not.toContain(TOKEN);
+    });
+
+    it('corpo que não é JSON mantém só o status', async () => {
+      fetchFalso.mockResolvedValue(new Response('<html>erro</html>', { status: 500 }));
+
+      const erro = await criarGateway()
+        .createCardPayment(input)
+        .catch((e: unknown) => e);
+
+      expect(erro).toBeInstanceOf(GatewayUnavailableError);
+      expect((erro as GatewayUnavailableError).message).toBe(
+        'Gateway de pagamento respondeu 500',
+      );
+    });
+
+    it('limita o tamanho do detalhe que vai para o log', async () => {
+      fetchFalso.mockResolvedValue(resposta(500, { message: 'x'.repeat(5000) }));
+
+      const erro = await criarGateway()
+        .createCardPayment(input)
+        .catch((e: unknown) => e);
+
+      expect((erro as GatewayUnavailableError).message.length).toBeLessThan(500);
+    });
+  });
+
   describe('getPayment', () => {
     it('consulta GET /v1/payments/{id} com o token e converte a resposta', async () => {
       fetchFalso.mockResolvedValue(

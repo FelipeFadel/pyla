@@ -11,6 +11,12 @@ import {
 
 const PAYMENTS_URL = 'https://api.mercadopago.com/v1/payments';
 const TIMEOUT_MS = 10_000;
+const MAX_ERROR_TEXT = 300;
+
+interface MercadoPagoErrorResponse {
+  message?: unknown;
+  cause?: { code?: number | string; description?: string }[];
+}
 
 interface MercadoPagoPaymentResponse {
   id: number | string;
@@ -58,9 +64,7 @@ export class MercadoPagoGateway extends PaymentGateway {
 
     // Cartão recusado volta 2xx com status "rejected"; só o resto é indisponibilidade.
     if (!response.ok) {
-      throw new GatewayUnavailableError(
-        `Gateway de pagamento respondeu ${response.status}`,
-      );
+      throw await this.unavailable(response, accessToken);
     }
 
     const body = await this.readBody(response);
@@ -86,9 +90,7 @@ export class MercadoPagoGateway extends PaymentGateway {
       throw new PaymentNotFoundError();
     }
     if (!response.ok) {
-      throw new GatewayUnavailableError(
-        `Gateway de pagamento respondeu ${response.status}`,
-      );
+      throw await this.unavailable(response, accessToken);
     }
 
     const body = await this.readBody(response);
@@ -104,6 +106,37 @@ export class MercadoPagoGateway extends PaymentGateway {
       externalReference: body.external_reference ?? undefined,
       approvedAt: parseDate(body.date_approved),
     };
+  }
+
+  // Monta o erro com o status e o motivo que o gateway devolveu (message e
+  // cause), para o log mostrar por que falhou. O token nunca entra (RN20) e o
+  // texto tem tamanho limitado. Corpo ilegível deixa só o status.
+  private async unavailable(
+    response: Response,
+    accessToken: string,
+  ): Promise<GatewayUnavailableError> {
+    const base = `Gateway de pagamento respondeu ${response.status}`;
+    const detail = await this.readErrorDetail(response);
+    const text = detail ? `${base}: ${detail}` : base;
+    return new GatewayUnavailableError(
+      text.split(accessToken).join('[oculto]').slice(0, MAX_ERROR_TEXT),
+    );
+  }
+
+  private async readErrorDetail(response: Response): Promise<string> {
+    try {
+      const body = (await response.json()) as MercadoPagoErrorResponse;
+      const parts: string[] = [];
+      if (typeof body.message === 'string') parts.push(body.message);
+      if (Array.isArray(body.cause)) {
+        for (const cause of body.cause) {
+          parts.push(`causa ${cause.code ?? '?'} ${cause.description ?? ''}`.trim());
+        }
+      }
+      return parts.join(' | ');
+    } catch {
+      return '';
+    }
   }
 
   private async send(url: string, init: RequestInit): Promise<Response> {
