@@ -163,7 +163,7 @@ referência de preço nas próximas comparações.
 
 ---
 
-### US03 — Ver o resumo do mês por categoria e por loja · `Must Have` · `M` · Status: `🟡 Ready`
+### US03 — Ver o resumo do mês por categoria e por loja · `Must Have` · `M` · Status: `🟢 Live`
 
 **Como** usuário autenticado, **eu quero** ver, para o mês corrente, quanto gastei em
 cada categoria e em cada loja, **para que** eu saiba para onde o dinheiro foi sem
