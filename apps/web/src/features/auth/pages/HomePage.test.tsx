@@ -13,6 +13,12 @@ function renderHome(session: Session) {
 }
 
 describe('HomePage', () => {
+  it('leva a Minhas compras', () => {
+    renderHome({ id: 'u1', email: 'a@b.com', role: 'CUSTOMER' })
+
+    expect(screen.getByRole('link', { name: 'Minhas compras' })).toHaveAttribute('href', '/compras')
+  })
+
   it('mostra o link Gerenciar planos para o administrador', () => {
     renderHome({ id: 'u1', email: 'a@b.com', role: 'ADMIN' })
 

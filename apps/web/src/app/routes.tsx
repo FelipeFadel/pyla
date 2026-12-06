@@ -27,6 +27,24 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        path: '/compras',
+        lazy: async () => ({
+          Component: (await import('../features/purchases/pages/PurchaseListPage')).default,
+        }),
+      },
+      {
+        path: '/compras/nova',
+        lazy: async () => ({
+          Component: (await import('../features/purchases/pages/NewPurchasePage')).default,
+        }),
+      },
+      {
+        path: '/compras/:id',
+        lazy: async () => ({
+          Component: (await import('../features/purchases/pages/PurchaseDetailPage')).default,
+        }),
+      },
+      {
         path: '/assinatura',
         lazy: async () => ({
           Component: (await import('../features/subscription/pages/SubscriptionPage')).default,

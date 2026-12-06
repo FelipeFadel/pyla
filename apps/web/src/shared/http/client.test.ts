@@ -57,6 +57,12 @@ describe('cliente HTTP', () => {
     await expect(request('/plans/p1', { method: 'DELETE' })).resolves.toBeUndefined()
   })
 
+  it('resposta de sucesso com corpo ilegível rejeita com NetworkError', async () => {
+    fetchMock.mockReturnValue(Promise.resolve(new Response('{"data":', { status: 201 })))
+
+    await expect(request('/purchases', { method: 'POST' })).rejects.toBeInstanceOf(NetworkError)
+  })
+
   it('converte o erro da API em ApiError', async () => {
     fetchMock.mockReturnValue(
       respond(400, {

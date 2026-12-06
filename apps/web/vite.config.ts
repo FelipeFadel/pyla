@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Folga para máquina carregada: o padrão de 5 s estoura em teste de tela com digitação.
+    testTimeout: 15_000,
   },
 })

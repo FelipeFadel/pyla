@@ -55,8 +55,15 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new NetworkError()
   }
 
+  // Sucesso que não deu para ler não é sucesso sem valor; só o 204 vem sem corpo.
+  if (response.ok && response.status !== 204) {
+    const json = (await readJson(response)) as { data?: T } | undefined
+    if (json === undefined) throw new NetworkError()
+    return json.data as T
+  }
+
   const json = (await readJson(response)) as
-    | { data?: T; message?: string; details?: ErrorDetail[] }
+    | { message?: string; details?: ErrorDetail[] }
     | undefined
 
   if (!response.ok) {
@@ -70,5 +77,5 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     )
   }
 
-  return json?.data as T
+  return undefined as T
 }
