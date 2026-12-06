@@ -1,6 +1,6 @@
 ---
 issue: 4
-status: rascunho # rascunho | aprovada
+status: aprovada # rascunho | aprovada
 ---
 
 # US03 — Ver o resumo do mês por categoria e por loja
@@ -60,5 +60,5 @@ Nenhuma premissa.
 
 ## Dúvidas em aberto
 
-| #   | Dúvida | Quem responde |
-| --- | ------ | ------------- |
+| # | Dúvida | Quem responde |
+|---|--------|---------------|
