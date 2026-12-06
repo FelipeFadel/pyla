@@ -31,6 +31,7 @@ function expectNoResult() {
 }
 
 const INCOMPATIBLE = /não são comparáveis/
+const TIE = /Empate/
 
 function expectBlank(number: 1 | 2) {
   const fields = product(number)
@@ -200,6 +201,38 @@ describe('CompareUnitCostPage', () => {
 
     await user.clear(price)
     expect(screen.queryByText(INCOMPATIBLE)).not.toBeInTheDocument()
+  })
+
+  it('indica empate e destaca todos os empatados', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+
+    await fill(user, 1, '5,00', '500', 'g')
+    await fill(user, 2, '10,00', '1', 'kg')
+
+    expectCost(1, 'R$ 10,00/kg', true)
+    expectCost(2, 'R$ 10,00/kg', true)
+    expect(screen.getByText(TIE)).toBeInTheDocument()
+
+    const price = product(2).getByLabelText('Preço (R$)')
+    await user.clear(price)
+    await user.type(price, '10,01')
+
+    expectCost(1, 'R$ 10,00/kg', true)
+    expectCost(2, 'R$ 10,01/kg', false)
+    expect(screen.queryByText(TIE)).not.toBeInTheDocument()
+  })
+
+  it('mostra 4 casas quando os custos se confundem com 2', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+
+    await fill(user, 1, '10,00', '3', 'kg')
+    await fill(user, 2, '3,33', '1', 'kg')
+
+    expectCost(1, 'R$ 3,3333/kg', false)
+    expectCost(2, 'R$ 3,3300/kg', true)
+    expect(screen.queryByText(TIE)).not.toBeInTheDocument()
   })
 
   it.each([

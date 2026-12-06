@@ -1,3 +1,4 @@
+import { formatMoney } from '../../shared/format'
 import { readPrice } from '../../shared/validation'
 import { readComparedPackageSize } from './validation'
 
@@ -29,9 +30,18 @@ function readPackage({ price, packageSize, unit }: PackageFields) {
   return { cents, amount: millis * UNITS[unit].base }
 }
 
-// O custo de cada embalagem na unidade de referência e qual é a mais barata. Sem
-// resultado enquanto alguma não puder ser calculada; com todas calculáveis mas de
-// famílias diferentes, 'incompatible'.
+type Package = NonNullable<ReturnType<typeof readPackage>>
+
+// Multiplicação cruzada com inteiros: compara cents/amount sem dividir nem arredondar.
+// Negativo se a custa menos que b, zero se custam exatamente o mesmo.
+function compareExact(a: Package, b: Package) {
+  const difference = BigInt(a.cents) * BigInt(b.amount) - BigInt(b.cents) * BigInt(a.amount)
+  return Number(difference > 0n) - Number(difference < 0n)
+}
+
+// O custo de cada embalagem na unidade de referência, quais são as mais baratas (mais
+// de uma é empate) e com quantas casas exibir. Sem resultado enquanto alguma não
+// puder ser calculada; com todas calculáveis mas de famílias diferentes, 'incompatible'.
 export function compareUnitCost(packages: PackageFields[]) {
   const read = packages.map(readPackage).filter((item) => item !== undefined)
   if (read.length !== packages.length) return undefined
@@ -41,19 +51,25 @@ export function compareUnitCost(packages: PackageFields[]) {
     return 'incompatible' as const
   }
 
-  // Multiplicação cruzada com inteiros: compara cents/amount sem dividir nem arredondar.
-  let cheapestIndex = 0
-  read.forEach(({ cents, amount }, index) => {
-    const cheapest = read[cheapestIndex]
-    if (BigInt(cents) * BigInt(cheapest.amount) < BigInt(cheapest.cents) * BigInt(amount)) {
-      cheapestIndex = index
-    }
-  })
+  const cheapest = read.reduce((best, item) => (compareExact(item, best) < 0 ? item : best))
+  // Só para exibir: amount está em milésimos, daí o 1000.
+  const costsCents = read.map(({ cents, amount }) => (cents * perReference * 1000) / amount)
+
+  // Custos diferentes que sairiam iguais na tela com as 2 casas de sempre.
+  const looksEqual = read.some((item, i) =>
+    read.some(
+      (other, j) =>
+        compareExact(item, other) !== 0 &&
+        formatMoney(costsCents[i]) === formatMoney(costsCents[j]),
+    ),
+  )
 
   return {
     referenceUnit: reference,
-    // Só para exibir: amount está em milésimos, daí o 1000.
-    costsCents: read.map(({ cents, amount }) => (cents * perReference * 1000) / amount),
-    cheapestIndex,
+    costsCents,
+    cheapestIndexes: read.flatMap((item, index) =>
+      compareExact(item, cheapest) === 0 ? [index] : [],
+    ),
+    decimals: looksEqual ? (4 as const) : (2 as const),
   }
 }

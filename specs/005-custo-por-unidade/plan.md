@@ -50,7 +50,7 @@
     Falha porque famílias diferentes ainda não são recusadas.
   - Arquivos previstos: `features/compare/` (cálculo, tela e testes)
 
-- [ ] **Tarefa 5 — Tratar empate e valores muito próximos**
+- [x] **Tarefa 5 — Tratar empate e valores muito próximos**
   - Cobre: CA9, CA10
   - Teste primeiro: custos exatamente iguais indicam empate com todos
     destacados; custos que se confundem com 2 casas aparecem com 4. Falha porque

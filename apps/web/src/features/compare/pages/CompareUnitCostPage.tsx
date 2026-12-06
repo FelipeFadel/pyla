@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { SelectField, TextField } from '../../../shared/form'
-import { formatMoney } from '../../../shared/format'
 import { readPrice } from '../../../shared/validation'
+import { formatCost } from '../formatCost'
 import { compareUnitCost, type Unit } from '../unitCost'
 import { readComparedPackageSize } from '../validation'
 
@@ -106,9 +106,9 @@ export default function CompareUnitCostPage() {
             {result && (
               <p className="flex flex-wrap items-center gap-xs pt-sm">
                 <span className="text-numero font-semibold tabular-nums">
-                  {`${formatMoney(result.costsCents[index])}/${result.referenceUnit}`}
+                  {`${formatCost(result.costsCents[index], result.decimals)}/${result.referenceUnit}`}
                 </span>
-                {index === result.cheapestIndex && (
+                {result.cheapestIndexes.includes(index) && (
                   <span className="rounded bg-sucesso-fundo px-xs py-xxs text-legenda font-semibold text-texto">
                     Mais barato
                   </span>
@@ -118,6 +118,12 @@ export default function CompareUnitCostPage() {
           </fieldset>
         )
       })}
+
+      {result && result.cheapestIndexes.length > 1 && (
+        <p className="rounded bg-sucesso-fundo p-sm text-texto">
+          Empate: mais de um produto tem o menor custo.
+        </p>
+      )}
 
       {comparison === 'incompatible' && (
         <p className="rounded bg-perigo-fundo p-sm text-texto">

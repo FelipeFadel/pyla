@@ -8,7 +8,8 @@ describe('compareUnitCost', () => {
     expect(compareUnitCost([pack('5,00', '1', 'KG'), pack('3,00', '500', 'G')])).toEqual({
       referenceUnit: 'kg',
       costsCents: [500, 600],
-      cheapestIndex: 0,
+      cheapestIndexes: [0],
+      decimals: 2,
     })
   })
 
@@ -16,7 +17,8 @@ describe('compareUnitCost', () => {
     expect(compareUnitCost([pack('4,00', '500', 'ML'), pack('6,00', '1,5', 'L')])).toEqual({
       referenceUnit: 'L',
       costsCents: [800, 400],
-      cheapestIndex: 1,
+      cheapestIndexes: [1],
+      decimals: 2,
     })
   })
 
@@ -24,7 +26,8 @@ describe('compareUnitCost', () => {
     expect(compareUnitCost([pack('12,00', '12', 'UNIT'), pack('12,00', '10', 'UNIT')])).toEqual({
       referenceUnit: 'unidade',
       costsCents: [100, 120],
-      cheapestIndex: 0,
+      cheapestIndexes: [0],
+      decimals: 2,
     })
   })
 
@@ -32,7 +35,38 @@ describe('compareUnitCost', () => {
     const result = compareUnitCost([pack('10,00', '3', 'KG'), pack('3,33', '1', 'KG')])
 
     // R$ 3,3333…/kg contra R$ 3,33/kg: iguais com 2 casas.
-    expect(result).toMatchObject({ cheapestIndex: 1 })
+    expect(result).toMatchObject({ cheapestIndexes: [1] })
+  })
+
+  it('aponta todos os empatados no menor custo exato, entre vários produtos', () => {
+    const result = compareUnitCost([
+      pack('5,00', '500', 'G'),
+      pack('12,00', '1', 'KG'),
+      pack('10,00', '1', 'KG'),
+      pack('0,01', '1', 'G'),
+    ])
+
+    expect(result).toMatchObject({ cheapestIndexes: [0, 2, 3], decimals: 2 })
+  })
+
+  it('não conta como empate a igualdade entre os mais caros', () => {
+    const result = compareUnitCost([
+      pack('9,00', '1', 'KG'),
+      pack('9,00', '1', 'KG'),
+      pack('5,00', '1', 'KG'),
+    ])
+
+    expect(result).toMatchObject({ cheapestIndexes: [2], decimals: 2 })
+  })
+
+  it('pede 4 casas quando custos diferentes se confundem com 2, mesmo fora do menor', () => {
+    const result = compareUnitCost([
+      pack('1,00', '1', 'KG'),
+      pack('10,00', '3', 'KG'),
+      pack('3,33', '1', 'KG'),
+    ])
+
+    expect(result).toMatchObject({ cheapestIndexes: [0], decimals: 4 })
   })
 
   it.each([
