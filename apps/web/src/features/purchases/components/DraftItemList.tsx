@@ -68,7 +68,7 @@ export default function DraftItemList({
                   type="button"
                   aria-label={`Remover ${item.name}`}
                   onClick={() => onRemove(item)}
-                  className="rounded bg-perigo-fundo px-sm py-xs font-semibold text-perigo"
+                  className="rounded bg-perigo px-sm py-xs font-semibold text-superficie hover:bg-perigo-forte focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-foco"
                 >
                   Remover
                 </button>

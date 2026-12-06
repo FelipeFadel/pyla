@@ -39,6 +39,9 @@ export default function HomePage() {
       <Link to="/compras" className="font-semibold text-primaria">
         Minhas compras
       </Link>
+      <Link to="/comparar" className="font-semibold text-primaria">
+        Comparar preços
+      </Link>
       <Link to="/assinatura" className="font-semibold text-primaria">
         Assinar o premium
       </Link>

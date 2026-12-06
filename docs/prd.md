@@ -182,7 +182,7 @@ montar planilha nem somar nada.
 
 ---
 
-### US04 — Comparar custo por unidade entre produtos · `Must Have` · `S–M` · Status: `🟡 Ready`
+### US04 — Comparar custo por unidade entre produtos · `Must Have` · `S–M` · Status: `🟢 Live`
 
 **Como** usuário autenticado, **eu quero** comparar duas ou mais embalagens de
 tamanhos e preços diferentes pelo custo por quilo, litro ou unidade, **para que**

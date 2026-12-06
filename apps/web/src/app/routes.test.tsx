@@ -108,3 +108,25 @@ describe('área interna protegida', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+
+describe('comparação de custo por unidade /comparar', () => {
+  it('o link da página inicial leva à comparação com dois produtos em branco', async () => {
+    const user = userEvent.setup()
+    stubFetch(jsonResponse(200, session))
+    renderApp('/')
+
+    await user.click(await screen.findByRole('link', { name: 'Comparar preços' }))
+
+    expect(await screen.findByRole('heading', { name: 'Comparar preços' })).toBeInTheDocument()
+    expect(screen.getAllByRole('group', { name: /^Produto \d+$/ })).toHaveLength(2)
+    for (const field of screen.getAllByRole('textbox')) expect(field).toHaveValue('')
+  })
+
+  it('leva ao login quem não tem sessão', async () => {
+    stubFetch(jsonResponse(401, { message: 'Não autenticado.' }))
+    renderApp('/comparar')
+
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Comparar preços' })).not.toBeInTheDocument()
+  })
+})

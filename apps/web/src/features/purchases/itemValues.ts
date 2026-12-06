@@ -1,30 +1,11 @@
 // Contas do item só com inteiros: dinheiro em centavos, quantidade e tamanho em milésimos.
 
-// Lê "8,5" como o inteiro na menor unidade (850 com duas casas). Texto que não é um
-// número sem sinal, com vírgula e no máximo `places` casas, dá undefined.
-function parseScaled(text: string, places: number): number | undefined {
-  const match = /^(\d+)(?:,(\d+))?$/.exec(text.trim())
-  if (!match) return undefined
-  const [, whole, fraction = ''] = match
-  if (fraction.length > places) return undefined
-  return Number(whole + fraction.padEnd(places, '0'))
-}
-
-export function parseCents(text: string) {
-  return parseScaled(text, 2)
-}
-
-export function parseMillis(text: string) {
-  return parseScaled(text, 3)
-}
+// A leitura do que é digitado é a mesma da comparação de preços e mora em shared/.
+export { millisToText, parseCents, parseMillis } from '../../shared/format'
 
 // O caminho de volta, para editar: o texto que parseCents e parseMillis leem.
 export function centsToText(cents: number) {
   return (cents / 100).toFixed(2).replace('.', ',')
-}
-
-export function millisToText(millis: number) {
-  return String(millis / 1000).replace('.', ',')
 }
 
 interface PricedItem {
