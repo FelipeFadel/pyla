@@ -27,7 +27,7 @@ describe('rota de administração /admin/planos', () => {
     stubFetch(jsonResponse(200, session))
     renderApp('/admin/planos')
 
-    expect(await screen.findByRole('heading', { name: 'Área interna' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Gestão de planos' })).not.toBeInTheDocument()
   })
 
@@ -106,6 +106,28 @@ describe('área interna protegida', () => {
 
     expect(await screen.findByRole('button', { name: 'Criar conta' })).toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('caminho de volta à Home', () => {
+  it('de uma tela interna volta para a Home pelo link do topo', async () => {
+    const user = userEvent.setup()
+    stubFetch(jsonResponse(200, session))
+    renderApp('/comparar')
+
+    await user.click(await screen.findByRole('link', { name: 'Voltar para a Home' }))
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
+  })
+
+  it('a marca pyla também volta para a Home', async () => {
+    const user = userEvent.setup()
+    stubFetch(jsonResponse(200, session))
+    renderApp('/comparar')
+
+    await user.click(await screen.findByRole('link', { name: 'pyla' }))
+
+    expect(await screen.findByRole('heading', { name: 'Home' })).toBeInTheDocument()
   })
 })
 
