@@ -8,5 +8,6 @@
 | #7 | [007-assinar-premium](007-assinar-premium/spec.md) | implementada | US06 parte 1 — pedido e pagamento com cartão, só API e tela (a US06 segue `Ready` no PRD: faltam o prazo de 24h com cancelar e expirar (#37) e a renovação (#38); a ativação do premium veio com a #8) |
 | #8 | [008-confirmacao-pagamento-webhook](008-confirmacao-pagamento-webhook/spec.md) | implementada | US07 — webhook com assinatura verificada, ativação do premium e tela de confirmação (a US07 segue `Ready` no PRD: falta a reconciliação ativa) |
 | #44 | [044-tela-registrar-compra](044-tela-registrar-compra/spec.md) | rascunho | US02 parte 2 — telas web de registrar, listar e detalhar compra, só com a API atual |
+| #5 | [005-custo-por-unidade](005-custo-por-unidade/spec.md) | rascunho | US04 — calculadora avulsa de custo por unidade, só tela |
 
 Estados: `rascunho` · `aprovada` · `implementada` · `bloqueada`
