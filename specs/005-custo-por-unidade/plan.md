@@ -19,7 +19,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — Abrir a tela de comparação**
+- [x] **Tarefa 1 — Abrir a tela de comparação**
   - Cobre: CA1, CA12, CA13
   - Teste primeiro: o link da página inicial leva a `/comparar` com dois produtos
     em branco; sem sessão vai ao login; remontar a tela volta em branco. Falha
