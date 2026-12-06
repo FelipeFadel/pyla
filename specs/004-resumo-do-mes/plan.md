@@ -52,7 +52,7 @@
     `apps/api/src/purchases/` (importa o cálculo de `common/`),
     `apps/api/test/summary-month.e2e-spec.ts`
 
-- [ ] **Tarefa 2 — Ordenar as listas e escolher o mês na API**
+- [x] **Tarefa 2 — Ordenar as listas e escolher o mês na API**
   - Cobre: CA9, CA10, CA11
   - Teste primeiro: cada lista sai pela data da compra mais recente do mês, com
     empate pelo nome; uma compra de 31/08 e outra de 01/09 aparecem só no mês de

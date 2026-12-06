@@ -15,6 +15,7 @@ export class SummaryRepository {
         date: { gte: from, lt: before },
       },
       select: {
+        date: true,
         paidTotalCents: true,
         store: { select: { name: true } },
         items: {

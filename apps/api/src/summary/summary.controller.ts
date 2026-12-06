@@ -1,4 +1,4 @@
-import { Controller, Get, Req } from '@nestjs/common';
+import { Controller, Get, Query, Req } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiOperation,
@@ -8,6 +8,7 @@ import {
 import type { Request } from 'express';
 import { SESSION_COOKIE } from '../auth/session.constants.js';
 import { ErrorResponseDto } from '../common/dto/error-response.dto.js';
+import { SummaryQueryDto } from './dto/summary-query.dto.js';
 import { SummaryEnvelopeDto } from './dto/summary-response.dto.js';
 import { SummaryService } from './summary.service.js';
 
@@ -20,13 +21,18 @@ export class SummaryController {
   @ApiCookieAuth(SESSION_COOKIE)
   @ApiOperation({
     summary:
-      'Resumo do mês corrente por categoria e por loja, das compras confirmadas do usuário',
+      'Resumo do mês (padrão: o corrente) por categoria e por loja, das compras confirmadas do usuário',
   })
   @ApiResponse({
     status: 200,
     description:
       'Total do mês, desconto de caixa (zero ou negativo) e subtotais por categoria e por loja.',
     type: SummaryEnvelopeDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Mês mal formado (use AAAA-MM) ou no futuro.',
+    type: ErrorResponseDto,
   })
   @ApiResponse({
     status: 401,
@@ -38,7 +44,10 @@ export class SummaryController {
     description: 'Erro interno.',
     type: ErrorResponseDto,
   })
-  get(@Req() req: Request & { user: { id: string } }) {
-    return this.summaryService.get(req.user.id);
+  get(
+    @Req() req: Request & { user: { id: string } },
+    @Query() query: SummaryQueryDto,
+  ) {
+    return this.summaryService.get(req.user.id, query.month);
   }
 }

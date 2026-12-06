@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Clock, dateInSaoPaulo } from '../common/clock.js';
 import {
   cashDiscountCents,
@@ -6,6 +6,7 @@ import {
   purchaseTotalCents,
   sumItemsCents,
 } from '../common/purchase-calculations.js';
+import { orderLines } from './summary-order.js';
 import { SummaryRepository } from './summary.repository.js';
 
 export interface SummaryLine {
@@ -13,14 +14,29 @@ export interface SummaryLine {
   subtotalCents: number;
 }
 
+interface Accumulated {
+  subtotalCents: number;
+  lastDate: Date;
+}
+
 const addTo = (
-  lines: Map<string | null, number>,
+  lines: Map<string | null, Accumulated>,
   name: string | null,
   cents: number,
-) => lines.set(name, (lines.get(name) ?? 0) + cents);
+  date: Date,
+) => {
+  const current = lines.get(name);
+  lines.set(name, {
+    subtotalCents: (current?.subtotalCents ?? 0) + cents,
+    lastDate:
+      current && current.lastDate.getTime() > date.getTime()
+        ? current.lastDate
+        : date,
+  });
+};
 
-const toLines = (lines: Map<string | null, number>): SummaryLine[] =>
-  [...lines].map(([name, subtotalCents]) => ({ name, subtotalCents }));
+const toLines = (lines: Map<string | null, Accumulated>): SummaryLine[] =>
+  orderLines([...lines].map(([name, line]) => ({ name, ...line })));
 
 @Injectable()
 export class SummaryService {
@@ -29,9 +45,22 @@ export class SummaryService {
     private readonly clock: Clock,
   ) {}
 
-  async get(userId: string) {
-    // Mês corrente no calendário de Brasília (YYYY-MM).
-    const month = dateInSaoPaulo(this.clock.now()).slice(0, 7);
+  async get(userId: string, requestedMonth?: string) {
+    // Mês corrente no calendário de Brasília (YYYY-MM); só ele decide o que é futuro.
+    const currentMonth = dateInSaoPaulo(this.clock.now()).slice(0, 7);
+    const month = requestedMonth ?? currentMonth;
+    // AAAA-MM de mesmo tamanho compara certo como texto.
+    if (month > currentMonth) {
+      throw new BadRequestException({
+        message: 'Não há resumo de mês futuro.',
+        details: [
+          {
+            field: 'month',
+            messages: ['Informe o mês corrente ou um anterior.'],
+          },
+        ],
+      });
+    }
     const [year, monthNumber] = month.split('-').map(Number);
     const from = new Date(Date.UTC(year, monthNumber - 1, 1));
     const before = new Date(Date.UTC(year, monthNumber, 1));
@@ -42,8 +71,8 @@ export class SummaryService {
       before,
     );
 
-    const categories = new Map<string | null, number>();
-    const stores = new Map<string | null, number>();
+    const categories = new Map<string | null, Accumulated>();
+    const stores = new Map<string | null, Accumulated>();
     let totalCents = 0;
     let discountCents = 0;
 
@@ -58,12 +87,18 @@ export class SummaryService {
       totalCents += purchaseTotalCents(itemsTotalCents, paid);
       // O desconto de caixa do mês sai negativo e não é rateado entre os itens (RN08).
       discountCents -= cashDiscountCents(itemsTotalCents, paid);
-      addTo(stores, purchase.store?.name ?? null, itemsTotalCents);
+      addTo(
+        stores,
+        purchase.store?.name ?? null,
+        itemsTotalCents,
+        purchase.date,
+      );
       purchase.items.forEach((item, index) => {
         addTo(
           categories,
           item.product.category.name,
           itemValueCents(priced[index]),
+          purchase.date,
         );
       });
     }
