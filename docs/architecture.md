@@ -606,9 +606,9 @@ não no repositório.
   `npm run test:e2e` da api contra o branch do Neon (§5.3). PR vermelho não
   mescla.
 - **Deploy (ID19):** a API vai para o **Render** como serviço Node de longa
-  duração, aplicando `prisma migrate deploy` no deploy. O web vai para a
-  **Vercel** como site estático.
-- **Duas origens:** o web na Vercel e a API no Render são domínios diferentes,
+  duração, aplicando `prisma migrate deploy` no deploy. O web vai para o
+  **Render** como Static Site.
+- **Duas origens:** o web e a API são dois serviços do Render, com domínios diferentes,
   por isso o CORS com `credentials` e o cookie `Secure` com `SameSite`
   adequado (§2.1).
 
@@ -620,7 +620,7 @@ não no repositório.
 | 2 | ~~Confirmar que NestJS 12 (ESM) + Prisma 7 (client gerado) funcionam juntos~~ — **resolvida**: o client gerado compilou com `nest build` em ESM e carregou no Node | `/utf-setup` |
 | 3 | ~~Confirmar que o Prisma 7 suporta o PostgreSQL 18~~ — **resolvida**: a primeira migration real (`20261103000000_criar_user`, US01) foi aplicada e os e2e rodam contra o banco | Primeira Issue com banco |
 | 4 | ~~Conferir o lint do template `react-ts` e adicionar o script `test` no web~~ — **resolvida**: o template traz oxlint; o setup adicionou `test` (Vitest + jsdom) | `/utf-setup` |
-| 5 | Conferir as condições atuais do plano gratuito do Render e da Vercel e o build nativo do `bcrypt` no Render | Primeiro deploy |
+| 5 | Conferir as condições atuais do plano gratuito do Render e o build nativo do `bcrypt` no Render | Primeiro deploy |
 | 6 | Reconciliação ativa (job e endpoint do Mercado Pago para a consulta), fora do escopo da #8 | #40 |
 
 ---

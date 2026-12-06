@@ -32,6 +32,7 @@ um foi decidido pelo aluno.
 | `texto` | `#191a2e` | texto padrão |
 | `texto-suave` | `#454650` | legenda, apoio, "Sem loja informada" |
 | `perigo` | `#ba1a1a` | erro de validação, "Sair", cancelar assinatura |
+| `perigo-forte` | `#8f1211` | hover do botão destrutivo ("Remover", cancelar assinatura) |
 | `perigo-fundo` | `#ffdad6` | caixa de erro; hover de ação destrutiva |
 | `sucesso` | `#4f6618` | ícone de confirmação, valor de desconto, barras do resumo |
 | `sucesso-fundo` | `#ceea8d` | selo positivo ("Cancele quando quiser", desconto no item) |
@@ -171,7 +172,7 @@ destrutivo) — o que muda entre elas é o fundo, não a regra de cada estado.
 
 **Variantes:** secundário usa fundo `superficie-media` `#eeecff` e texto `primaria` —
 não disputa atenção com o primário (segue o protótipo, revisado em 2026-10-08).
-Destrutivo usa fundo `perigo` `#ba1a1a` com texto branco (hover `#8f1211`) — segue o
+Destrutivo usa fundo `perigo` `#ba1a1a` com texto branco (hover `perigo-forte` `#8f1211`) — segue o
 documento, não o protótipo, que o desenhou só com texto vermelho.
 
 **Decisões registradas:**
