@@ -1,0 +1,57 @@
+import { parseCents, parseMillis } from '../../shared/format'
+
+export type Unit = 'KG' | 'G' | 'L' | 'ML' | 'UNIT'
+
+export interface PackageFields {
+  price: string
+  packageSize: string
+  unit: Unit
+}
+
+type ReferenceUnit = 'kg' | 'L' | 'unidade'
+
+// Quanto da unidade-base (g, mL ou unidade) há em uma unidade digitada e na de referência.
+const UNITS: Record<Unit, { reference: ReferenceUnit; base: number; perReference: number }> = {
+  G: { reference: 'kg', base: 1, perReference: 1000 },
+  KG: { reference: 'kg', base: 1000, perReference: 1000 },
+  ML: { reference: 'L', base: 1, perReference: 1000 },
+  L: { reference: 'L', base: 1000, perReference: 1000 },
+  UNIT: { reference: 'unidade', base: 1, perReference: 1 },
+}
+
+// Preço em centavos e tamanho em milésimos da unidade-base, os dois inteiros e positivos.
+function readPackage({ price, packageSize, unit }: PackageFields) {
+  const cents = parseCents(price)
+  const millis = parseMillis(packageSize)
+  if (!cents || !millis) return undefined
+  const amount = millis * UNITS[unit].base
+  // Acima disso o número já não é exato.
+  if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(amount)) return undefined
+  return { cents, amount }
+}
+
+// O custo de cada embalagem na unidade de referência e qual é a mais barata. Sem
+// resultado enquanto alguma não puder ser calculada ou as famílias forem diferentes.
+export function compareUnitCost(packages: PackageFields[]) {
+  const { reference, perReference } = UNITS[packages[0].unit]
+  if (packages.some(({ unit }) => UNITS[unit].reference !== reference)) return undefined
+
+  const read = packages.map(readPackage).filter((item) => item !== undefined)
+  if (read.length !== packages.length) return undefined
+
+  // Multiplicação cruzada com inteiros: compara cents/amount sem dividir nem arredondar.
+  let cheapestIndex = 0
+  read.forEach(({ cents, amount }, index) => {
+    const cheapest = read[cheapestIndex]
+    if (BigInt(cents) * BigInt(cheapest.amount) < BigInt(cheapest.cents) * BigInt(amount)) {
+      cheapestIndex = index
+    }
+  })
+
+  return {
+    referenceUnit: reference,
+    // Só para exibir: amount está em milésimos, daí o 1000.
+    costsCents: read.map(({ cents, amount }) => (cents * perReference * 1000) / amount),
+    cheapestIndex,
+  }
+}

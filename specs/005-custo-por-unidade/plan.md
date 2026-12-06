@@ -28,7 +28,7 @@
     `features/auth/pages/HomePage.tsx`,
     `features/compare/pages/CompareUnitCostPage.tsx` e seu teste
 
-- [ ] **Tarefa 2 — Calcular o custo por unidade-base**
+- [x] **Tarefa 2 — Calcular o custo por unidade-base**
   - Cobre: CA2, CA3, CA4
   - Teste primeiro: os exemplos do açúcar, de mL com L e dos ovos mostram o
     custo por kg, L ou unidade com o mais barato destacado. Falha porque não há

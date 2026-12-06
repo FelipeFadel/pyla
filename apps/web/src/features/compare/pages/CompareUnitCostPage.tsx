@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { SelectField, TextField } from '../../../shared/form'
-
-type Unit = 'KG' | 'G' | 'L' | 'ML' | 'UNIT'
+import { formatMoney } from '../../../shared/format'
+import { compareUnitCost, type Unit } from '../unitCost'
 
 const UNIT_OPTIONS: { value: Unit; label: string }[] = [
   { value: 'G', label: 'g' },
@@ -23,6 +23,8 @@ const EMPTY_PRODUCT: ProductFields = { name: '', price: '', packageSize: '', uni
 export default function CompareUnitCostPage() {
   // Só em memória: sair ou recarregar descarta o que foi digitado.
   const [products, setProducts] = useState([EMPTY_PRODUCT, EMPTY_PRODUCT])
+
+  const comparison = compareUnitCost(products)
 
   function change(index: number, changes: Partial<ProductFields>) {
     setProducts((current) =>
@@ -79,6 +81,18 @@ export default function CompareUnitCostPage() {
                 ))}
               </SelectField>
             </div>
+            {comparison && (
+              <p className="flex flex-wrap items-center gap-xs pt-sm">
+                <span className="text-numero font-semibold tabular-nums">
+                  {`${formatMoney(comparison.costsCents[index])}/${comparison.referenceUnit}`}
+                </span>
+                {index === comparison.cheapestIndex && (
+                  <span className="rounded bg-sucesso-fundo px-xs py-xxs text-legenda font-semibold text-texto">
+                    Mais barato
+                  </span>
+                )}
+              </p>
+            )}
           </fieldset>
         )
       })}
