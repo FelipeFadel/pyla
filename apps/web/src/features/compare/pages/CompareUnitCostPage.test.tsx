@@ -3,13 +3,13 @@ import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import CompareUnitCostPage from './CompareUnitCostPage'
 
-function product(number: 1 | 2) {
+function product(number: number) {
   return within(screen.getByRole('group', { name: `Produto ${number}` }))
 }
 
 async function fill(
   user: UserEvent,
-  number: 1 | 2,
+  number: number,
   price: string,
   packageSize: string,
   unit: string,
@@ -20,7 +20,7 @@ async function fill(
   await user.type(fields.getByLabelText('Tamanho da embalagem'), packageSize)
 }
 
-function expectCost(number: 1 | 2, cost: string, cheapest: boolean) {
+function expectCost(number: number, cost: string, cheapest: boolean) {
   expect(product(number).getByText(cost)).toBeInTheDocument()
   expect(product(number).queryByText('Mais barato') !== null).toBe(cheapest)
 }
@@ -30,10 +30,30 @@ function expectNoResult() {
   expect(screen.queryByText('Mais barato')).not.toBeInTheDocument()
 }
 
+function productCount() {
+  return screen.getAllByRole('group', { name: /^Produto \d+$/ }).length
+}
+
+function addButton() {
+  return screen.queryByRole('button', { name: 'Adicionar produto' })
+}
+
+function removeButton(number: number) {
+  return screen.queryByRole('button', { name: `Remover produto ${number}` })
+}
+
+async function add(user: UserEvent) {
+  await user.click(screen.getByRole('button', { name: 'Adicionar produto' }))
+}
+
+async function remove(user: UserEvent, number: number) {
+  await user.click(screen.getByRole('button', { name: `Remover produto ${number}` }))
+}
+
 const INCOMPATIBLE = /não são comparáveis/
 const TIE = /Empate/
 
-function expectBlank(number: 1 | 2) {
+function expectBlank(number: number) {
   const fields = product(number)
   expect(fields.getByLabelText('Nome (opcional)')).toHaveValue('')
   expect(fields.getByLabelText('Preço (R$)')).toHaveValue('')
@@ -83,7 +103,7 @@ describe('CompareUnitCostPage', () => {
     expectBlank(2)
   })
 
-  it('mostra o custo por kg e destaca o mais barato, sem botão', async () => {
+  it('mostra o custo por kg e destaca o mais barato, sem clicar em botão', async () => {
     const user = userEvent.setup()
     render(<CompareUnitCostPage />)
 
@@ -92,7 +112,8 @@ describe('CompareUnitCostPage', () => {
 
     expectCost(1, 'R$ 5,00/kg', true)
     expectCost(2, 'R$ 6,00/kg', false)
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    // Nenhum botão de calcular: o único que há é o de aumentar a lista.
+    expect(screen.getAllByRole('button')).toEqual([addButton()])
   })
 
   it('mostra o custo por litro quando há mL e L', async () => {
@@ -309,5 +330,106 @@ describe('CompareUnitCostPage', () => {
     await user.selectOptions(product(2).getByLabelText('Unidade'), 'kg')
 
     expect(size).toBeValid()
+  })
+
+  it('vai de 2 a 10 produtos', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+
+    expect(productCount()).toBe(2)
+    expect(removeButton(1)).not.toBeInTheDocument()
+    expect(removeButton(2)).not.toBeInTheDocument()
+
+    await add(user)
+    expect(productCount()).toBe(3)
+    expectBlank(3)
+    expect(removeButton(1)).toBeInTheDocument()
+    expect(removeButton(3)).toBeInTheDocument()
+
+    for (let count = 3; count < 10; count++) await add(user)
+    expect(productCount()).toBe(10)
+    expect(addButton()).not.toBeInTheDocument()
+
+    await remove(user, 10)
+    expect(productCount()).toBe(9)
+    expect(addButton()).toBeInTheDocument()
+
+    for (let count = 9; count > 2; count--) await remove(user, count)
+    expect(productCount()).toBe(2)
+    expect(removeButton(1)).not.toBeInTheDocument()
+  })
+
+  it('só mostra o resultado com todos os produtos da lista válidos', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+    await fill(user, 1, '5,00', '1', 'kg')
+    await fill(user, 2, '3,00', '500', 'g')
+
+    await add(user)
+    expectNoResult()
+
+    await fill(user, 3, '4,00', '1', 'kg')
+    expectCost(1, 'R$ 5,00/kg', false)
+    expectCost(2, 'R$ 6,00/kg', false)
+    expectCost(3, 'R$ 4,00/kg', true)
+
+    await add(user)
+    expectNoResult()
+
+    await remove(user, 4)
+    expectCost(3, 'R$ 4,00/kg', true)
+  })
+
+  it('destaca só os empatados quando o empate é parcial', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+    await add(user)
+
+    await fill(user, 1, '5,00', '500', 'g')
+    await fill(user, 2, '12,00', '1', 'kg')
+    await fill(user, 3, '10,00', '1', 'kg')
+
+    expectCost(1, 'R$ 10,00/kg', true)
+    expectCost(2, 'R$ 12,00/kg', false)
+    expectCost(3, 'R$ 10,00/kg', true)
+    expect(screen.getByText(TIE)).toBeInTheDocument()
+  })
+
+  it('ao remover um produto, os outros mantêm os valores e as mensagens', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+    await add(user)
+    await user.type(product(1).getByLabelText('Preço (R$)'), '0')
+    await user.type(product(3).getByLabelText('Nome (opcional)'), 'Terceiro')
+    await user.type(product(3).getByLabelText('Preço (R$)'), 'abc')
+    await user.tab()
+
+    await remove(user, 1)
+
+    // O antigo 2 nunca foi visitado: não pode herdar o erro do antigo 1.
+    expectBlank(1)
+    expect(product(1).getByLabelText('Preço (R$)')).toBeValid()
+    expect(product(2).getByLabelText('Nome (opcional)')).toHaveValue('Terceiro')
+    expect(product(2).getByLabelText('Preço (R$)')).toHaveAccessibleDescription(
+      'O preço deve ser um valor em reais, como 8,50.',
+    )
+  })
+
+  it('o produto adicionado depois de uma remoção nasce sem mensagens', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+    await add(user)
+    await user.click(product(3).getByLabelText('Preço (R$)'))
+    await user.tab()
+    await user.tab()
+    expect(product(3).getByLabelText('Preço (R$)')).toBeInvalid()
+    expect(product(3).getByLabelText('Tamanho da embalagem')).toBeInvalid()
+
+    await remove(user, 3)
+    await add(user)
+
+    expectBlank(3)
+    expect(product(3).getByLabelText('Preço (R$)')).toBeValid()
+    expect(product(3).getByLabelText('Tamanho da embalagem')).toBeValid()
   })
 })

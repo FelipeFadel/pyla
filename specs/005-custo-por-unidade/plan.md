@@ -57,7 +57,7 @@
     só há um destaque e 2 casas.
   - Arquivos previstos: `features/compare/` (cálculo, tela e testes)
 
-- [ ] **Tarefa 6 — Adicionar e remover produtos**
+- [x] **Tarefa 6 — Adicionar e remover produtos**
   - Cobre: CA11
   - Teste primeiro: a lista vai de 2 a 10 e o resultado só aparece com todos
     válidos. Falha porque não há os botões.
