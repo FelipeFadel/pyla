@@ -37,7 +37,7 @@
 
 ## Tarefas
 
-- [ ] **Tarefa 1 — Devolver o resumo do mês corrente na API**
+- [x] **Tarefa 1 — Devolver o resumo do mês corrente na API**
   - Cobre: CA1, CA2, CA3, CA7, CA8
   - Teste primeiro: com compras confirmadas no mês corrente, `GET /summary`
     devolve o total e os subtotais por categoria e por loja; rascunhos e compras
