@@ -1,39 +1,48 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getSummary, type Summary } from './summaryApi'
 
+// A resposta guarda o mês a que pertence (key): a de outro mês não vale.
 interface SummaryState {
+  key?: string
   data?: Summary
   error?: Error
-  loading: boolean
 }
 
-export function useSummary() {
-  const [state, setState] = useState<SummaryState>({ loading: true })
+// Sem month, vale o mês corrente.
+export function useSummary(month?: string) {
+  const requestKey = month ?? ''
+  const [state, setState] = useState<SummaryState>({})
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let obsolete = false
-    getSummary()
+    getSummary(month || undefined)
       .then((data) => {
-        if (!obsolete) setState({ data, loading: false })
+        if (!obsolete) setState({ key: requestKey, data })
       })
       .catch((error: unknown) => {
         if (!obsolete) {
           setState({
+            key: requestKey,
             error: error instanceof Error ? error : new Error('Algo deu errado. Tente novamente.'),
-            loading: false,
           })
         }
       })
     return () => {
       obsolete = true
     }
-  }, [attempt])
+  }, [attempt, month, requestKey])
 
   const refetch = useCallback(() => {
-    setState({ loading: true })
+    setState({})
     setAttempt((n) => n + 1)
   }, [])
 
-  return { ...state, refetch }
+  const loading = state.key !== requestKey
+  return {
+    data: loading ? undefined : state.data,
+    error: loading ? undefined : state.error,
+    loading,
+    refetch,
+  }
 }

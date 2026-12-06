@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { routes } from '../../../app/routes'
@@ -117,6 +118,100 @@ describe('Resumo do mês (/resumo)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno.')
     expect(screen.queryByTestId('summary-total')).not.toBeInTheDocument()
+  })
+
+  describe('navegação entre meses', () => {
+    const empty = (month: string) => ({
+      month,
+      totalCents: 0,
+      cashDiscountCents: 0,
+      categories: [],
+      stores: [],
+    })
+    const invite = () =>
+      jsonResponse(403, {
+        message: 'O resumo de meses anteriores é do plano premium. Assine para ver o histórico.',
+      })
+
+    it('premium: ‹ mostra o resumo do mês anterior, pedindo ?month= dele', async () => {
+      const fetchMock = stubFetch(
+        session(),
+        summary(filled),
+        summary({ ...filled, month: '2026-11', totalCents: 99900 }),
+      )
+      renderSummary()
+      await screen.findByRole('heading', { name: 'Resumo de dezembro de 2026' })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+
+      expect(
+        await screen.findByRole('heading', { name: 'Resumo de novembro de 2026' }),
+      ).toBeInTheDocument()
+      expect(await screen.findByTestId('summary-total')).toHaveTextContent(/R\$\s999,00/)
+      expect(fetchMock.mock.calls[2][0]).toMatch(/\/summary\?month=2026-11$/)
+    })
+
+    it('gratuito: ‹ mostra o convite com link para /assinatura e nenhum dado', async () => {
+      stubFetch(session(), summary(filled), invite())
+      renderSummary()
+      await screen.findByRole('heading', { name: 'Resumo de dezembro de 2026' })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+
+      expect(await screen.findByText(/do plano premium/)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Assinar o premium' })).toHaveAttribute(
+        'href',
+        '/assinatura',
+      )
+      expect(screen.getByRole('heading', { name: 'Resumo de novembro de 2026' })).toBeInTheDocument()
+      expect(screen.queryByTestId('summary-total')).not.toBeInTheDocument()
+      expect(screen.queryByRole('list')).not.toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('gratuito: depois do convite, › volta a mostrar o mês corrente', async () => {
+      stubFetch(session(), summary(filled), invite(), summary(filled))
+      renderSummary()
+      await screen.findByRole('heading', { name: 'Resumo de dezembro de 2026' })
+      await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      await screen.findByRole('link', { name: 'Assinar o premium' })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }))
+
+      expect(await screen.findByTestId('summary-total')).toHaveTextContent(/R\$\s1\.234,56/)
+      expect(screen.queryByRole('link', { name: 'Assinar o premium' })).not.toBeInTheDocument()
+    })
+
+    it('› fica desabilitada no mês corrente e habilitada em mês anterior', async () => {
+      stubFetch(session(), summary(filled), summary(empty('2026-11')))
+      renderSummary()
+      await screen.findByRole('heading', { name: 'Resumo de dezembro de 2026' })
+      expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeDisabled()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+
+      await screen.findByRole('heading', { name: 'Resumo de novembro de 2026' })
+      expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeEnabled()
+    })
+
+    it('‹ ‹ pede os meses certos, atravessando a virada de ano', async () => {
+      const fetchMock = stubFetch(
+        session(),
+        summary(empty('2026-01')),
+        summary(empty('2025-12')),
+        summary(empty('2025-11')),
+      )
+      renderSummary()
+      await screen.findByRole('heading', { name: 'Resumo de janeiro de 2026' })
+
+      await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      await screen.findByRole('heading', { name: 'Resumo de dezembro de 2025' })
+      await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      await screen.findByRole('heading', { name: 'Resumo de novembro de 2025' })
+
+      expect(fetchMock.mock.calls[2][0]).toMatch(/\/summary\?month=2025-12$/)
+      expect(fetchMock.mock.calls[3][0]).toMatch(/\/summary\?month=2025-11$/)
+    })
   })
 
   it('leva ao login quem não tem sessão, sem buscar o resumo', async () => {

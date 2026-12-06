@@ -81,7 +81,7 @@
     `features/auth/pages/HomePage.tsx`, `features/summary/api/` (chamada e
     hook), `features/summary/pages/SummaryPage.tsx` e seu teste
 
-- [ ] **Tarefa 5 — Navegar entre os meses na tela**
+- [x] **Tarefa 5 — Navegar entre os meses na tela**
   - Cobre: CA5, CA6, CA11
   - Teste primeiro: a seta ‹ mostra o mês anterior para o premium e o convite
     ao premium, com link para `/assinatura`, para o gratuito; a seta › fica

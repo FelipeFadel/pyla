@@ -16,7 +16,7 @@ export interface Summary {
   stores: SummaryLine[]
 }
 
-// Sem mês, a API devolve o mês corrente. Listas já ordenadas pela API.
-export function getSummary() {
-  return request<Summary>('/summary')
+// Sem mês (AAAA-MM), a API devolve o mês corrente. Listas já ordenadas pela API.
+export function getSummary(month?: string) {
+  return request<Summary>(month ? `/summary?month=${month}` : '/summary')
 }

@@ -1,28 +1,13 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
+import { Link } from 'react-router'
 import { formatMoney } from '../../../shared/format'
+import { ApiError } from '../../../shared/http'
 import type { SummaryLine } from '../api/summaryApi'
 import { useSummary } from '../api/useSummary'
+import { formatMonthTitle, shiftMonth } from '../monthFormat'
 
-const MONTH_NAMES = [
-  'janeiro',
-  'fevereiro',
-  'março',
-  'abril',
-  'maio',
-  'junho',
-  'julho',
-  'agosto',
-  'setembro',
-  'outubro',
-  'novembro',
-  'dezembro',
-]
-
-// O mês vem como AAAA-MM. Separar o texto, sem Date, evita o fuso mudar o mês.
-function formatMonthTitle(month: string) {
-  const [year, number] = month.split('-')
-  return `${MONTH_NAMES[Number(number) - 1]} de ${year}`
-}
+const arrowButton =
+  'rounded border border-desabilitado px-sm py-xs font-semibold text-texto hover:bg-superficie disabled:cursor-not-allowed disabled:bg-desabilitado disabled:text-texto-suave'
 
 function LineList({
   title,
@@ -70,15 +55,44 @@ function LineList({
 }
 
 export default function SummaryPage() {
-  const { data: summary, error, loading } = useSummary()
+  // Meses para trás a partir do corrente (0 = corrente); só vive neste componente.
+  const [offset, setOffset] = useState(0)
+  const [currentMonth, setCurrentMonth] = useState<string>()
+  const shownMonth = currentMonth ? shiftMonth(currentMonth, offset) : undefined
+  const { data: summary, error, loading } = useSummary(offset === 0 ? undefined : shownMonth)
+
+  // O mês corrente é o que a API devolve quando não se pede mês.
+  if (offset === 0 && summary && summary.month !== currentMonth) setCurrentMonth(summary.month)
+
+  const isInvite = error instanceof ApiError && error.status === 403
   const isEmpty =
     summary && summary.totalCents === 0 && summary.categories.length === 0 && summary.stores.length === 0
 
   return (
     <main className="mx-auto flex max-w-formulario flex-col gap-md p-sm pt-xl">
-      <h1 className="font-display text-titulo-pagina text-primaria-forte">
-        {summary ? `Resumo de ${formatMonthTitle(summary.month)}` : 'Resumo do mês'}
-      </h1>
+      <div className="flex items-center justify-between gap-sm">
+        <button
+          type="button"
+          aria-label="Mês anterior"
+          disabled={!shownMonth}
+          onClick={() => setOffset((n) => n - 1)}
+          className={arrowButton}
+        >
+          ‹
+        </button>
+        <h1 className="text-center font-display text-titulo-pagina text-primaria-forte">
+          {shownMonth ? `Resumo de ${formatMonthTitle(shownMonth)}` : 'Resumo do mês'}
+        </h1>
+        <button
+          type="button"
+          aria-label="Próximo mês"
+          disabled={offset === 0}
+          onClick={() => setOffset((n) => n + 1)}
+          className={arrowButton}
+        >
+          ›
+        </button>
+      </div>
 
       {loading && (
         <p role="status" className="text-corpo text-texto-suave">
@@ -86,7 +100,16 @@ export default function SummaryPage() {
         </p>
       )}
 
-      {error && (
+      {isInvite && (
+        <div className="flex flex-col gap-xs rounded bg-superficie p-md shadow-card">
+          <p className="text-corpo text-texto">{error.message}</p>
+          <Link to="/assinatura" className="font-semibold text-primaria">
+            Assinar o premium
+          </Link>
+        </div>
+      )}
+
+      {error && !isInvite && (
         <p role="alert" className="rounded bg-perigo-fundo p-sm text-perigo">
           {error.message}
         </p>
