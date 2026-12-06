@@ -9,5 +9,6 @@
 | #8 | [008-confirmacao-pagamento-webhook](008-confirmacao-pagamento-webhook/spec.md) | implementada | US07 — webhook com assinatura verificada, ativação do premium e tela de confirmação (a US07 segue `Ready` no PRD: falta a reconciliação ativa) |
 | #44 | [044-tela-registrar-compra](044-tela-registrar-compra/spec.md) | rascunho | US02 parte 2 — telas web de registrar, listar e detalhar compra, só com a API atual |
 | #5 | [005-custo-por-unidade](005-custo-por-unidade/spec.md) | implementada | US04 — calculadora avulsa de custo por unidade, só tela |
+| #4 | [004-resumo-do-mes](004-resumo-do-mes/spec.md) | implementada | US03 — resumo do mês por categoria e por loja: API e tela `/resumo`, mês corrente gratuito e meses anteriores premium |
 
 Estados: `rascunho` · `aprovada` · `implementada` · `bloqueada`

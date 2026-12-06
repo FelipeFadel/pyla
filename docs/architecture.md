@@ -594,6 +594,7 @@ não no repositório.
 | Categorias | `categories` | `JwtAuthGuard` global | `CategoriesRepository` | US02 |
 | Produtos | `products` | `JwtAuthGuard` global | `ProductsRepository` | US02 |
 | Compras (com lojas e itens) | `purchases` | `JwtAuthGuard` global | `PurchasesRepository` | US02 |
+| Resumo do mês | `summary` | `JwtAuthGuard` global; meses anteriores ao corrente só para premium, por regra de service (`SubscriptionsService.isPremium`) | `SummaryRepository` | US03 |
 | Assinatura (pedido e pagamento) | `subscriptions` | `JwtAuthGuard` global | `SubscriptionsRepository` | US06 |
 | Webhook do gateway | `subscriptions` | `@Public()` + assinatura `x-signature` | `SubscriptionsRepository` | US07 |
 

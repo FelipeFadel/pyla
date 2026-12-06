@@ -6,7 +6,10 @@ import {
 import { Clock, dateInSaoPaulo } from '../common/clock.js';
 import { normalizeName } from '../common/normalize-name.js';
 import type { CreatePurchaseDto } from './dto/create-purchase.dto.js';
-import { itemFullValueCents, sumItemsCents } from './purchase-calculations.js';
+import {
+  itemFullValueCents,
+  sumItemsCents,
+} from '../common/purchase-calculations.js';
 import {
   toDateString,
   toPurchaseDto,

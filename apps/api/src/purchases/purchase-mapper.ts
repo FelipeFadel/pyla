@@ -1,12 +1,12 @@
 // Mapeamento da compra gravada para os números da resposta. Reaproveita as
-// regras puras de purchase-calculations.ts; a tarefa 8 também usa.
+// regras puras de common/purchase-calculations.ts; a tarefa 8 também usa.
 import type { Unit } from '../generated/prisma/enums.js';
 import {
   cashDiscountCents,
   itemValueCents,
   purchaseTotalCents,
   sumItemsCents,
-} from './purchase-calculations.js';
+} from '../common/purchase-calculations.js';
 
 export interface StoredPricedItem {
   quantity: { toString(): string } | number;

@@ -26,5 +26,6 @@ import { WebhooksService } from './webhooks.service.js';
     WebhooksService,
     { provide: PaymentGateway, useClass: MercadoPagoGateway },
   ],
+  exports: [SubscriptionsService],
 })
 export class SubscriptionsModule {}

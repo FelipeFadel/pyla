@@ -73,6 +73,11 @@ export class SubscriptionsRepository {
     return this.prisma.subscriptionOrder.findFirst({ where: { id, userId } });
   }
 
+  // Assinatura do próprio usuário (RN21): uma por usuário; null se nunca assinou.
+  findSubscriptionByUser(userId: string) {
+    return this.prisma.subscription.findUnique({ where: { userId } });
+  }
+
   // Todo evento recebido fica gravado, inclusive o de assinatura inválida.
   async recordWebhookEvent(data: NewWebhookEventData): Promise<void> {
     await this.prisma.webhookEvent.create({ data });

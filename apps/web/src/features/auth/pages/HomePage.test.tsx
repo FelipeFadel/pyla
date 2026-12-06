@@ -19,6 +19,12 @@ describe('HomePage', () => {
     expect(screen.getByRole('link', { name: 'Minhas compras' })).toHaveAttribute('href', '/compras')
   })
 
+  it('leva ao Resumo do mês', () => {
+    renderHome({ id: 'u1', email: 'a@b.com', role: 'CUSTOMER' })
+
+    expect(screen.getByRole('link', { name: 'Resumo do mês' })).toHaveAttribute('href', '/resumo')
+  })
+
   it('mostra o link Gerenciar planos para o administrador', () => {
     renderHome({ id: 'u1', email: 'a@b.com', role: 'ADMIN' })
 

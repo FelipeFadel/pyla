@@ -109,6 +109,33 @@ describe('área interna protegida', () => {
   })
 })
 
+describe('resumo do mês /resumo', () => {
+  it('o link da página inicial leva ao resumo', async () => {
+    const user = userEvent.setup()
+    stubFetch(
+      jsonResponse(200, session),
+      jsonResponse(200, {
+        data: { month: '2026-12', totalCents: 0, cashDiscountCents: 0, categories: [], stores: [] },
+      }),
+    )
+    renderApp('/')
+
+    await user.click(await screen.findByRole('link', { name: 'Resumo do mês' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'Resumo de dezembro de 2026' }),
+    ).toBeInTheDocument()
+  })
+
+  it('leva ao login quem não tem sessão', async () => {
+    stubFetch(jsonResponse(401, { message: 'Não autenticado.' }))
+    renderApp('/resumo')
+
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /^Resumo de/ })).not.toBeInTheDocument()
+  })
+})
+
 describe('comparação de custo por unidade /comparar', () => {
   it('o link da página inicial leva à comparação com dois produtos em branco', async () => {
     const user = userEvent.setup()
