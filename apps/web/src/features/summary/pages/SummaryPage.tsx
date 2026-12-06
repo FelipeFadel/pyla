@@ -1,13 +1,18 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { formatMoney } from '../../../shared/format'
-import { ApiError } from '../../../shared/http'
+import { ApiError, NetworkError } from '../../../shared/http'
 import type { SummaryLine } from '../api/summaryApi'
 import { useSummary } from '../api/useSummary'
 import { formatMonthTitle, shiftMonth } from '../monthFormat'
 
 const arrowButton =
   'rounded border border-desabilitado px-sm py-xs font-semibold text-texto hover:bg-superficie disabled:cursor-not-allowed disabled:bg-desabilitado disabled:text-texto-suave'
+
+const retryButton =
+  'self-start rounded bg-primaria px-sm py-xs font-semibold text-superficie transition-colors hover:bg-primaria-forte'
+
+const loadFailureMessage = 'Não foi possível carregar o resumo. Tente de novo.'
 
 function LineList({
   title,
@@ -59,7 +64,7 @@ export default function SummaryPage() {
   const [offset, setOffset] = useState(0)
   const [currentMonth, setCurrentMonth] = useState<string>()
   const shownMonth = currentMonth ? shiftMonth(currentMonth, offset) : undefined
-  const { data: summary, error, loading } = useSummary(offset === 0 ? undefined : shownMonth)
+  const { data: summary, error, loading, refetch } = useSummary(offset === 0 ? undefined : shownMonth)
 
   // O mês corrente é o que a API devolve quando não se pede mês.
   if (offset === 0 && summary && summary.month !== currentMonth) setCurrentMonth(summary.month)
@@ -110,9 +115,14 @@ export default function SummaryPage() {
       )}
 
       {error && !isInvite && (
-        <p role="alert" className="rounded bg-perigo-fundo p-sm text-perigo">
-          {error.message}
-        </p>
+        <>
+          <p role="alert" className="rounded bg-perigo-fundo p-sm text-perigo">
+            {error instanceof NetworkError ? error.message : loadFailureMessage}
+          </p>
+          <button type="button" onClick={refetch} className={retryButton}>
+            Tentar de novo
+          </button>
+        </>
       )}
 
       {isEmpty && (

@@ -112,12 +112,108 @@ describe('Resumo do mês (/resumo)', () => {
     expect(screen.queryByTestId('summary-total')).not.toBeInTheDocument()
   })
 
-  it('na falha mostra uma mensagem e nenhum total', async () => {
-    stubFetch(session(), jsonResponse(500, { message: 'Erro interno.' }))
-    renderSummary()
+  describe('falha de carregamento', () => {
+    const networkMessage =
+      'Não foi possível conectar ao servidor. Verifique sua conexão e tente de novo.'
+    const serverMessage = 'Não foi possível carregar o resumo. Tente de novo.'
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Erro interno.')
-    expect(screen.queryByTestId('summary-total')).not.toBeInTheDocument()
+    function expectNothingShown() {
+      expect(screen.queryByTestId('summary-total')).not.toBeInTheDocument()
+      expect(screen.queryByRole('list')).not.toBeInTheDocument()
+      expect(screen.queryByRole('region')).not.toBeInTheDocument()
+    }
+
+    it('rede caída: mensagem clara, "Tentar de novo", sem total nem listas', async () => {
+      stubFetch(session(), new TypeError('Failed to fetch'))
+      renderSummary()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(networkMessage)
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+      expectNothingShown()
+    })
+
+    it('erro 500: mensagem clara, "Tentar de novo", sem total nem listas', async () => {
+      stubFetch(session(), jsonResponse(500, { message: 'Erro interno.' }))
+      renderSummary()
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(serverMessage)
+      expect(screen.queryByText('Erro interno.')).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+      expectNothingShown()
+    })
+
+    it('tentar de novo com sucesso mostra o resumo e some a mensagem', async () => {
+      stubFetch(session(), jsonResponse(500, {}), summary(filled))
+      renderSummary()
+      await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
+
+      expect(await screen.findByTestId('summary-total')).toHaveTextContent(/R\$\s1\.234,56/)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument()
+    })
+
+    it('enquanto refaz mostra "Carregando…" e some a mensagem', async () => {
+      stubFetch(session(), jsonResponse(500, {}), new Promise(() => {}) as unknown as Response)
+      renderSummary()
+      await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Carregando…')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('tentar de novo e falhar de novo volta a mensagem', async () => {
+      stubFetch(session(), jsonResponse(500, {}), new TypeError('Failed to fetch'))
+      renderSummary()
+      await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(networkMessage)
+      expect(screen.getByRole('button', { name: 'Tentar de novo' })).toBeInTheDocument()
+      expectNothingShown()
+    })
+
+    it('repete a busca do mês exibido, não a do mês corrente', async () => {
+      const fetchMock = stubFetch(
+        session(),
+        summary(filled),
+        jsonResponse(500, {}),
+        summary({ ...filled, month: '2026-11', totalCents: 99900 }),
+      )
+      renderSummary()
+      await screen.findByRole('heading', { name: 'Resumo de dezembro de 2026' })
+      await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Tentar de novo' }))
+
+      expect(await screen.findByTestId('summary-total')).toHaveTextContent(/R\$\s999,00/)
+      expect(fetchMock.mock.calls[2][0]).toMatch(/\/summary\?month=2026-11$/)
+      expect(fetchMock.mock.calls[3][0]).toMatch(/\/summary\?month=2026-11$/)
+    })
+
+    it('as setas continuam funcionando durante o erro', async () => {
+      stubFetch(session(), summary(filled), jsonResponse(500, {}), summary(filled))
+      renderSummary()
+      await screen.findByRole('heading', { name: 'Resumo de dezembro de 2026' })
+      await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      await screen.findByRole('alert')
+
+      await userEvent.click(screen.getByRole('button', { name: 'Próximo mês' }))
+
+      expect(await screen.findByTestId('summary-total')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('o convite ao premium (403) não tem "Tentar de novo"', async () => {
+      stubFetch(
+        session(),
+        summary(filled),
+        jsonResponse(403, { message: 'O resumo de meses anteriores é do plano premium.' }),
+      )
+      renderSummary()
+      await screen.findByRole('heading', { name: 'Resumo de dezembro de 2026' })
+      await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+
+      expect(await screen.findByRole('link', { name: 'Assinar o premium' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Tentar de novo' })).not.toBeInTheDocument()
+    })
   })
 
   describe('navegação entre meses', () => {

@@ -89,7 +89,7 @@
   - Arquivos previstos: `features/summary/` (api, tela, formatação do mês e
     testes)
 
-- [ ] **Tarefa 6 — Tratar a falha de carregamento**
+- [x] **Tarefa 6 — Tratar a falha de carregamento**
   - Cobre: CA13
   - Teste primeiro: com a rede ou o servidor falhando, a tela mostra uma
     mensagem clara com "Tentar de novo", sem total nem listas; ao tentar de novo
