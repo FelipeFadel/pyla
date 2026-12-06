@@ -1,6 +1,6 @@
 ---
 issue: 5
-status: rascunho   # rascunho | aprovada
+status: aprovada # rascunho | aprovada
 ---
 
 # US04 — Comparar custo por unidade entre produtos
@@ -56,5 +56,5 @@ Nenhuma premissa.
 
 ## Dúvidas em aberto
 
-| # | Dúvida | Quem responde |
-| --- | --- | --- |
+| #   | Dúvida | Quem responde |
+| --- | ------ | ------------- |
