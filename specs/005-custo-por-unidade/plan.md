@@ -36,7 +36,7 @@
   - Arquivos previstos: `features/compare/unitCost.ts` e seu teste, a tela e seu
     teste, `shared/` (leitura de números), `features/purchases/itemValues.ts`
 
-- [ ] **Tarefa 3 — Validar os campos**
+- [x] **Tarefa 3 — Validar os campos**
   - Cobre: CA6, CA7
   - Teste primeiro: ao sair de um campo vazio, zero, negativo, não numérico ou
     de contagem fracionada, a mensagem aparece nele e não há resultado. Falha

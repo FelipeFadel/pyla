@@ -1,6 +1,7 @@
 import type { Category, ProductSummary, Unit } from './api/purchasesApi'
 import type { DraftItem } from './draftItem'
 import { formatMoney } from '../../shared/format'
+import { readNumber, readPackageSize, readPrice, readRequired } from '../../shared/validation'
 import { centsToText, itemValueCents, millisToText, parseCents, parseMillis } from './itemValues'
 
 // O que está digitado no formulário de item, a conferência e a ida e volta para o item.
@@ -52,36 +53,7 @@ export function toItemFields(item: DraftItem): ItemFields {
 // Mesmos limites da API (#3).
 const NAME_MAX = 80
 const QUANTITY_MAX_MILLIS = 9_999_999
-const PACKAGE_SIZE_MAX_MILLIS = 99_999_999
-const PRICE_MAX_CENTS = 10_000_000
 const DISCOUNT_MAX_CENTS = 2_147_483_647
-
-interface NumberRule {
-  parse: (text: string) => number | undefined
-  min: number
-  max: number
-  invalid: string
-  tooSmall: string
-  tooBig: string
-}
-
-// Devolve o número lido ou a mensagem do que há de errado com o texto.
-function readNumber(text: string, rule: NumberRule): number | string {
-  const typed = text.trim()
-  const value = rule.parse(typed)
-  if (value === undefined) {
-    // "-1" não é lido, mas o problema dele é o sinal, não o formato.
-    const negative = typed.startsWith('-') && rule.parse(typed.slice(1)) !== undefined
-    return negative ? rule.tooSmall : rule.invalid
-  }
-  if (value < rule.min) return rule.tooSmall
-  if (value > rule.max) return rule.tooBig
-  return value
-}
-
-function readRequired(text: string, missing: string, rule: NumberRule) {
-  return text.trim() ? readNumber(text, rule) : missing
-}
 
 // O item pronto para a lista, ou a mensagem de cada campo com problema.
 export function readItem(
@@ -109,24 +81,10 @@ export function readItem(
   })
   if (typeof quantity === 'string') errors.quantity = quantity
 
-  const packageSize = readRequired(fields.packageSize, 'Informe o tamanho da embalagem.', {
-    parse: parseMillis,
-    min: 1,
-    max: PACKAGE_SIZE_MAX_MILLIS,
-    invalid: 'O tamanho da embalagem deve ser um número com até 3 casas decimais.',
-    tooSmall: 'O tamanho da embalagem deve ser maior que zero.',
-    tooBig: 'O tamanho da embalagem deve ser no máximo 99999,999.',
-  })
+  const packageSize = readPackageSize(fields.packageSize)
   if (typeof packageSize === 'string') errors.packageSize = packageSize
 
-  const fullPrice = readRequired(fields.fullPrice, 'Informe o preço.', {
-    parse: parseCents,
-    min: 1,
-    max: PRICE_MAX_CENTS,
-    invalid: 'O preço deve ser um valor em reais, como 8,50.',
-    tooSmall: 'O preço deve ser maior que zero.',
-    tooBig: `O preço deve ser no máximo ${formatMoney(PRICE_MAX_CENTS)}.`,
-  })
+  const fullPrice = readPrice(fields.fullPrice)
   if (typeof fullPrice === 'string') errors.fullPrice = fullPrice
 
   // Opcional: em branco vale zero.

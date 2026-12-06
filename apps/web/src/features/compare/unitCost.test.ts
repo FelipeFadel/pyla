@@ -42,6 +42,8 @@ describe('compareUnitCost', () => {
     ['tamanho vazio', pack('5,00', '', 'KG')],
     ['tamanho zero', pack('5,00', '0', 'KG')],
     ['número grande demais para a conta exata', pack('5,00', '9'.repeat(400), 'KG')],
+    ['preço acima do limite', pack('100000,01', '1', 'KG')],
+    ['tamanho acima do limite', pack('5,00', '100000', 'KG')],
   ])('não calcula com %s', (_, invalid) => {
     expect(compareUnitCost([pack('5,00', '1', 'KG'), invalid])).toBeUndefined()
   })
@@ -52,5 +54,11 @@ describe('compareUnitCost', () => {
     ['ML', 'UNIT'],
   ] as const)('não calcula entre famílias diferentes (%s e %s)', (first, second) => {
     expect(compareUnitCost([pack('5,00', '1', first), pack('5,00', '1', second)])).toBeUndefined()
+  })
+
+  it('não calcula com contagem fracionada', () => {
+    expect(
+      compareUnitCost([pack('5,00', '12', 'UNIT'), pack('5,00', '1,5', 'UNIT')]),
+    ).toBeUndefined()
   })
 })

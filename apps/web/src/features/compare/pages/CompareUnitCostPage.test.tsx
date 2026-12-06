@@ -133,4 +133,80 @@ describe('CompareUnitCostPage', () => {
 
     expectNoResult()
   })
+
+  it.each([
+    ['Preço (R$)', '', 'Informe o preço.'],
+    ['Preço (R$)', '0', 'O preço deve ser maior que zero.'],
+    ['Preço (R$)', '-1', 'O preço deve ser maior que zero.'],
+    ['Preço (R$)', 'abc', 'O preço deve ser um valor em reais, como 8,50.'],
+    ['Preço (R$)', '100000,01', /^O preço deve ser no máximo R\$\s100\.000,00\.$/],
+    ['Tamanho da embalagem', '', 'Informe o tamanho da embalagem.'],
+    ['Tamanho da embalagem', '0', 'O tamanho da embalagem deve ser maior que zero.'],
+    ['Tamanho da embalagem', '-1', 'O tamanho da embalagem deve ser maior que zero.'],
+    [
+      'Tamanho da embalagem',
+      'abc',
+      'O tamanho da embalagem deve ser um número com até 3 casas decimais.',
+    ],
+    ['Tamanho da embalagem', '100000', 'O tamanho da embalagem deve ser no máximo 99999,999.'],
+  ])('ao sair do campo %s com "%s", mostra a mensagem nele', async (label, typed, message) => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+    await fill(user, 1, '5,00', '1', 'kg')
+    await fill(user, 2, '3,00', '500', 'g')
+    const field = product(2).getByLabelText(label)
+
+    await user.clear(field)
+    if (typed) await user.type(field, typed)
+    await user.tab()
+
+    expect(field).toHaveAccessibleDescription(message)
+    expect(field).toBeInvalid()
+    expect(product(1).getByLabelText(label)).toBeValid()
+    expectNoResult()
+  })
+
+  it('não acusa erro antes de o usuário sair do campo', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+    const price = product(1).getByLabelText('Preço (R$)')
+
+    await user.type(price, '0')
+
+    expect(price).toBeValid()
+    expect(price).not.toHaveAccessibleDescription()
+    expect(product(1).getByLabelText('Tamanho da embalagem')).toBeValid()
+  })
+
+  it('tira a mensagem quando o campo é corrigido', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+    const price = product(1).getByLabelText('Preço (R$)')
+
+    await user.type(price, '0')
+    await user.tab()
+    await user.clear(price)
+    await user.type(price, '5,00')
+
+    expect(price).toBeValid()
+    expect(price).not.toHaveAccessibleDescription()
+  })
+
+  it('recusa tamanho fracionado na unidade "unidade"', async () => {
+    const user = userEvent.setup()
+    render(<CompareUnitCostPage />)
+    await fill(user, 1, '12,00', '12', 'unidade')
+    await fill(user, 2, '12,00', '1,5', 'unidade')
+    await user.tab()
+
+    const size = product(2).getByLabelText('Tamanho da embalagem')
+    expect(size).toHaveAccessibleDescription(
+      'Na unidade "unidade", o tamanho da embalagem deve ser um número inteiro.',
+    )
+    expectNoResult()
+
+    await user.selectOptions(product(2).getByLabelText('Unidade'), 'kg')
+
+    expect(size).toBeValid()
+  })
 })

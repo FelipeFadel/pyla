@@ -1,4 +1,5 @@
-import { parseCents, parseMillis } from '../../shared/format'
+import { readPrice } from '../../shared/validation'
+import { readComparedPackageSize } from './validation'
 
 export type Unit = 'KG' | 'G' | 'L' | 'ML' | 'UNIT'
 
@@ -20,14 +21,12 @@ const UNITS: Record<Unit, { reference: ReferenceUnit; base: number; perReference
 }
 
 // Preço em centavos e tamanho em milésimos da unidade-base, os dois inteiros e positivos.
+// Os limites de shared/limits mantêm os dois dentro do que o número representa exato.
 function readPackage({ price, packageSize, unit }: PackageFields) {
-  const cents = parseCents(price)
-  const millis = parseMillis(packageSize)
-  if (!cents || !millis) return undefined
-  const amount = millis * UNITS[unit].base
-  // Acima disso o número já não é exato.
-  if (!Number.isSafeInteger(cents) || !Number.isSafeInteger(amount)) return undefined
-  return { cents, amount }
+  const cents = readPrice(price)
+  const millis = readComparedPackageSize(packageSize, unit)
+  if (typeof cents !== 'number' || typeof millis !== 'number') return undefined
+  return { cents, amount: millis * UNITS[unit].base }
 }
 
 // O custo de cada embalagem na unidade de referência e qual é a mais barata. Sem

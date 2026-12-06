@@ -15,3 +15,8 @@ export function parseCents(text: string) {
 export function parseMillis(text: string) {
   return parseScaled(text, 3)
 }
+
+// O caminho de volta de parseMillis.
+export function millisToText(millis: number) {
+  return String(millis / 1000).replace('.', ',')
+}

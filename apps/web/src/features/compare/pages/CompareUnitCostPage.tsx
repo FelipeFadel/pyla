@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { SelectField, TextField } from '../../../shared/form'
 import { formatMoney } from '../../../shared/format'
+import { readPrice } from '../../../shared/validation'
 import { compareUnitCost, type Unit } from '../unitCost'
+import { readComparedPackageSize } from '../validation'
 
 const UNIT_OPTIONS: { value: Unit; label: string }[] = [
   { value: 'G', label: 'g' },
@@ -18,11 +20,19 @@ interface ProductFields {
   unit: Unit
 }
 
+// A mensagem só aparece no campo de onde o usuário já saiu.
+function errorsOf(left: boolean | undefined, read: number | string) {
+  return left && typeof read === 'string' ? [read] : []
+}
+
 const EMPTY_PRODUCT: ProductFields = { name: '', price: '', packageSize: '', unit: 'G' }
 
 export default function CompareUnitCostPage() {
   // Só em memória: sair ou recarregar descarta o que foi digitado.
   const [products, setProducts] = useState([EMPTY_PRODUCT, EMPTY_PRODUCT])
+
+  // Campos de onde o usuário já saiu, pelo id.
+  const [leftFields, setLeftFields] = useState<Record<string, boolean>>({})
 
   const comparison = compareUnitCost(products)
 
@@ -30,6 +40,10 @@ export default function CompareUnitCostPage() {
     setProducts((current) =>
       current.map((product, i) => (i === index ? { ...product, ...changes } : product)),
     )
+  }
+
+  function leave(field: string) {
+    setLeftFields((current) => ({ ...current, [field]: true }))
   }
 
   return (
@@ -52,22 +66,29 @@ export default function CompareUnitCostPage() {
                   onChange={(name) => change(index, { name })}
                 />
               </div>
-              <div className="col-span-2">
+              <div className="col-span-2" onBlur={() => leave(`${id}-price`)}>
                 <TextField
                   id={`${id}-price`}
                   label="Preço (R$)"
                   inputMode="decimal"
                   value={product.price}
                   onChange={(price) => change(index, { price })}
+                  errors={errorsOf(leftFields[`${id}-price`], readPrice(product.price))}
                 />
               </div>
-              <TextField
-                id={`${id}-package-size`}
-                label="Tamanho da embalagem"
-                inputMode="decimal"
-                value={product.packageSize}
-                onChange={(packageSize) => change(index, { packageSize })}
-              />
+              <div className="min-w-0" onBlur={() => leave(`${id}-package-size`)}>
+                <TextField
+                  id={`${id}-package-size`}
+                  label="Tamanho da embalagem"
+                  inputMode="decimal"
+                  value={product.packageSize}
+                  onChange={(packageSize) => change(index, { packageSize })}
+                  errors={errorsOf(
+                    leftFields[`${id}-package-size`],
+                    readComparedPackageSize(product.packageSize, product.unit),
+                  )}
+                />
+              </div>
               <SelectField
                 id={`${id}-unit`}
                 label="Unidade"
