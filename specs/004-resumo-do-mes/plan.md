@@ -71,7 +71,7 @@
     module e testes), `apps/api/src/summary/` (module, service) e
     `apps/api/test/summary-premium.e2e-spec.ts`
 
-- [ ] **Tarefa 4 — Abrir a tela do resumo do mês corrente**
+- [x] **Tarefa 4 — Abrir a tela do resumo do mês corrente**
   - Cobre: CA1, CA2, CA4, CA12
   - Teste primeiro: o link da página inicial leva a `/resumo`, que mostra o
     total, as duas listas, "Sem loja informada" e a linha de desconto de caixa
